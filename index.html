@@ -1534,7 +1534,7 @@ function updateUI() {
   document.getElementById('dash-mode').textContent = G.miningMode === 'offline' ? 'Offline' : G.miningMode;
   document.getElementById('dash-chance').textContent = (G.miningMode === 'solo' ? (getSoloChance()*100).toFixed(1) : '—') + '%';
   document.getElementById('dash-price').textContent = '$' + price.toFixed(6);
-  document.getElementById('dash-confidence').textContent = G.confidence.toFixed(0);
+  document.getElementById('dash-confidence').textContent = G.confidence.toFixed(50);
   const sent = G.confidence >= 65 ? 'Bullish' : G.confidence <= 35 ? 'Bearish' : 'Neutral';
   document.getElementById('dash-sentiment').textContent = sent;
   document.getElementById('dash-volume').textContent = fmtHSC(G.volume24h);
@@ -1574,7 +1574,7 @@ function updateUI() {
   document.getElementById('amm-usd').textContent = fmtMoney(G.reserveUSD);
   document.getElementById('amm-k').textContent = fmt(G.reserveHSC * G.reserveUSD, 0);
   document.getElementById('amm-price').textContent = '$' + price.toFixed(6);
-  document.getElementById('amm-conf').textContent = G.confidence.toFixed(0);
+  document.getElementById('amm-conf').textContent = G.confidence.toFixed(50);
   const mult = 0.88 + (G.confidence / 100) * 0.24;
   document.getElementById('amm-mult').textContent = mult.toFixed(3) + 'x';
 
