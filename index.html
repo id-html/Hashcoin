@@ -1,0 +1,1938 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HASHCOIN (HSC) — Mining & Trading Simulator</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  .chart-container {
+    position: relative;
+    height: 260px;
+    width: 100%;
+  }
+  .chart-container.tall { height: 300px; }
+  .tf-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  .tf-buttons button {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 5px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.78rem;
+  }
+  .tf-buttons button.active {
+    background: var(--accent);
+    color: #000;
+    border-color: var(--accent);
+    font-weight: 600;
+  }
+  canvas#candleCanvas {
+    width: 100% !important;
+    height: 240px !important;
+    background: var(--bg3);
+    border-radius: 8px;
+  }
+
+  :root {
+    --bg: #0b0e11;
+    --bg2: #12161c;
+    --bg3: #1a2028;
+    --border: #2a3340;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #00d4aa;
+    --accent2: #00b4d8;
+    --danger: #f85149;
+    --warning: #d29922;
+    --success: #3fb950;
+    --purple: #a371f7;
+    --card-radius: 12px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.45;
+  }
+  header {
+    background: linear-gradient(90deg, #0d1117, #161b22);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .logo {
+    font-weight: 700;
+    font-size: 1.35rem;
+    letter-spacing: -0.5px;
+    color: var(--accent);
+  }
+  .logo span { color: var(--text); font-weight: 400; }
+  .header-stats {
+    display: flex;
+    gap: 18px;
+    font-size: 0.9rem;
+  }
+  .header-stats .stat {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+  }
+  .header-stats .label { color: var(--muted); font-size: 0.7rem; text-transform: uppercase; }
+  .header-stats .value { font-weight: 600; }
+  .positive { color: var(--success); }
+  .negative { color: var(--danger); }
+  nav {
+    display: flex;
+    gap: 6px;
+    background: var(--bg2);
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+  }
+  nav button {
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--muted);
+    padding: 8px 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.9rem;
+    white-space: nowrap;
+    transition: all 0.15s;
+  }
+  nav button:hover { color: var(--text); background: var(--bg3); }
+  nav button.active {
+    background: var(--bg3);
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+  main {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 16px;
+  }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 16px;
+  }
+  .card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--card-radius);
+    padding: 16px;
+  }
+  .card h3 {
+    font-size: 0.85rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .big-number {
+    font-size: 1.6rem;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+  }
+  .sub { color: var(--muted); font-size: 0.85rem; margin-top: 4px; }
+  .row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+  }
+  .row:last-child { border-bottom: none; }
+  button.btn {
+    background: var(--accent);
+    color: #000;
+    border: none;
+    padding: 10px 18px;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    font-size: 0.9rem;
+    transition: opacity 0.15s;
+  }
+  button.btn:hover { opacity: 0.9; }
+  button.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  button.btn-secondary {
+    background: var(--bg3);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  button.btn-danger { background: var(--danger); color: #fff; }
+  button.btn-purple { background: var(--purple); color: #fff; }
+  button.btn-sm {
+    padding: 6px 12px;
+    font-size: 0.8rem;
+  }
+  .progress-bar {
+    height: 8px;
+    background: var(--bg3);
+    border-radius: 4px;
+    overflow: hidden;
+    margin-top: 6px;
+  }
+  .progress-bar .fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    transition: width 0.3s;
+  }
+  .news-feed {
+    max-height: 320px;
+    overflow-y: auto;
+  }
+  .news-item {
+    padding: 8px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+    font-size: 0.9rem;
+  }
+  .news-item .time { color: var(--muted); font-size: 0.75rem; }
+  input[type="number"], select {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px 12px;
+    border-radius: 8px;
+    width: 100%;
+    font-size: 0.95rem;
+  }
+  .form-group { margin-bottom: 12px; }
+  .form-group label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+  }
+  th, td {
+    padding: 8px 6px;
+    text-align: left;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  th { color: var(--muted); font-weight: 500; font-size: 0.75rem; text-transform: uppercase; }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+  .badge-green { background: rgba(63,185,80,0.2); color: var(--success); }
+  .badge-red { background: rgba(248,81,73,0.2); color: var(--danger); }
+  .badge-yellow { background: rgba(210,153,34,0.2); color: var(--warning); }
+  .badge-blue { background: rgba(0,180,216,0.2); color: var(--accent2); }
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 200;
+  }
+  .modal-overlay.show { display: flex; }
+  .modal {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    max-width: 420px;
+    width: 90%;
+  }
+  .modal h2 { margin-bottom: 12px; }
+  .modal p { color: var(--muted); margin-bottom: 16px; }
+  .modal-actions { display: flex; gap: 10px; justify-content: flex-end; }
+  .upgrade-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 12px;
+  }
+  .upgrade-card {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+  }
+  .upgrade-card.unlocked { border-color: var(--accent); }
+  .upgrade-card h4 { font-size: 0.95rem; margin-bottom: 6px; }
+  .upgrade-card .cost { color: var(--warning); font-size: 0.85rem; }
+  .toast {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    padding: 12px 18px;
+    border-radius: 10px;
+    z-index: 300;
+    opacity: 0;
+    transform: translateY(20px);
+    transition: all 0.3s;
+    max-width: 320px;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+  .toast.success { border-color: var(--success); }
+  .toast.danger { border-color: var(--danger); }
+  footer {
+    text-align: center;
+    padding: 20px;
+    color: var(--muted);
+    font-size: 0.8rem;
+  }
+  @media (max-width: 600px) {
+    .header-stats { display: none; }
+    .big-number { font-size: 1.3rem; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">HASHCOIN <span>HSC</span></div>
+  <div class="header-stats">
+    <div class="stat">
+      <span class="label">Cash</span>
+      <span class="value" id="hdr-cash">$0</span>
+    </div>
+    <div class="stat">
+      <span class="label">HSC</span>
+      <span class="value" id="hdr-hsc">0</span>
+    </div>
+    <div class="stat">
+      <span class="label">Price</span>
+      <span class="value" id="hdr-price">$0.001</span>
+    </div>
+    <div class="stat">
+      <span class="label">Level</span>
+      <span class="value" id="hdr-level">1</span>
+    </div>
+  </div>
+</header>
+
+<nav id="main-nav">
+  <button class="active" data-panel="dashboard">Dashboard</button>
+  <button data-panel="mining">Mining</button>
+  <button data-panel="hardware">Hardware</button>
+  <button data-panel="market">Market</button>
+  <button data-panel="wallet">Wallet</button>
+  <button data-panel="upgrades">Upgrades</button>
+  <button data-panel="news">News</button>
+</nav>
+
+<main>
+  <!-- DASHBOARD -->
+  <div class="panel active" id="panel-dashboard">
+    <div class="grid">
+      <div class="card">
+        <h3>⛏️ Mining Status</h3>
+        <div class="big-number" id="dash-hashrate">0 MH/s</div>
+        <div class="sub">Power: <span id="dash-power">0 W</span> · Mode: <span id="dash-mode">Offline</span></div>
+        <div class="row" style="margin-top:12px">
+          <span>Block Chance</span>
+          <span id="dash-chance">0%</span>
+        </div>
+        <div class="progress-bar"><div class="fill" id="dash-progress" style="width:0%"></div></div>
+        <div class="sub" style="margin-top:4px">Next block in ~10s</div>
+      </div>
+      <div class="card">
+        <h3>📈 Market</h3>
+        <div class="big-number" id="dash-price">$0.001000</div>
+        <div class="sub">Confidence: <span id="dash-confidence">0</span>/100 · <span id="dash-sentiment">Neutral</span></div>
+        <div class="row" style="margin-top:12px">
+          <span>24h Volume</span>
+          <span id="dash-volume">0 HSC</span>
+        </div>
+        <div class="row">
+          <span>Liquidity (HSC)</span>
+          <span id="dash-liq-hsc">0</span>
+        </div>
+      </div>
+      <div class="card">
+        <h3>💰 Wallet</h3>
+        <div class="big-number" id="dash-cash">$2,000.00</div>
+        <div class="sub">HSC: <span id="dash-hsc">0</span> · Portfolio: <span id="dash-portfolio">$0</span></div>
+        <div class="row" style="margin-top:12px">
+          <span>Avg Entry</span>
+          <span id="dash-avg-entry">—</span>
+        </div>
+        <div class="row">
+          <span>Unrealized P/L</span>
+          <span id="dash-pnl">$0</span>
+        </div>
+      </div>
+      <div class="card">
+        <h3>🌐 Network</h3>
+        <div class="row">
+          <span>Total Mined</span>
+          <span id="dash-total-mined">0 HSC</span>
+        </div>
+        <div class="row">
+          <span>Blocks Found (You)</span>
+          <span id="dash-blocks-found">0</span>
+        </div>
+        <div class="row">
+          <span>Current Reward</span>
+          <span id="dash-reward">105,000 HSC</span>
+        </div>
+        <div class="row">
+          <span>Next Halving</span>
+          <span id="dash-halving">100,000 blocks</span>
+        </div>
+        <div class="row">
+          <span>Network Hashrate</span>
+          <span id="dash-net-hash">—</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MINING -->
+  <div class="panel" id="panel-mining">
+    <div class="grid">
+      <div class="card">
+        <h3>Mining Mode</h3>
+        <div class="form-group">
+          <label>Mode</label>
+          <select id="mining-mode">
+            <option value="offline">Offline (10% electricity)</option>
+            <option value="solo">Solo Mining</option>
+            <option value="pool-alpha">Pool Alpha</option>
+            <option value="pool-beta">Pool Beta</option>
+            <option value="pool-gamma">Pool Gamma</option>
+            <option value="pool-delta">Pool Delta</option>
+          </select>
+        </div>
+        <button class="btn" id="btn-start-mining" style="width:100%">Apply Mode</button>
+        <div class="sub" style="margin-top:10px" id="mining-status-text">Currently Offline</div>
+      </div>
+      <div class="card">
+        <h3>Solo Stats</h3>
+        <div class="row"><span>Base Chance</span><span>20%</span></div>
+        <div class="row"><span>Hashrate Bonus</span><span id="solo-bonus">0%</span></div>
+        <div class="row"><span>Difficulty Penalty</span><span id="solo-diff">0%</span></div>
+        <div class="row"><span>Luck Factor</span><span>±3%</span></div>
+        <div class="row"><span>Current Chance</span><span id="solo-chance">—</span></div>
+        <div class="row"><span>XP per tick</span><span>10 XP</span></div>
+      </div>
+      <div class="card">
+        <h3>Pool Info (Static)</h3>
+        <table>
+          <thead><tr><th>Pool</th><th>Hashrate</th><th>Miners</th><th>Est. Share</th></tr></thead>
+          <tbody id="pool-table"></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h3>Session Stats</h3>
+        <div class="row"><span>Blocks Found</span><span id="stat-blocks">0</span></div>
+        <div class="row"><span>Attempts</span><span id="stat-attempts">0</span></div>
+        <div class="row"><span>Total HSC Mined</span><span id="stat-hsc-mined">0</span></div>
+        <div class="row"><span>XP Gained</span><span id="stat-xp">0</span></div>
+        <div class="row"><span>Electricity Cost (session)</span><span id="stat-elec">$0</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- HARDWARE -->
+  <div class="panel" id="panel-hardware">
+    <div class="grid">
+      <div class="card">
+        <h3>Your Hardware</h3>
+        <div class="row"><span>Capacity</span><span id="hw-capacity">0 / 20</span></div>
+        <div class="row"><span>Total Hashrate</span><span id="hw-hashrate">0 MH/s</span></div>
+        <div class="row"><span>Total Power</span><span id="hw-power">0 W</span></div>
+        <table style="margin-top:12px">
+          <thead><tr><th>Miner</th><th>Qty</th><th>Hashrate</th><th>Power</th></tr></thead>
+          <tbody id="hw-owned"></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h3>Buy Hardware</h3>
+        <table>
+          <thead><tr><th>Miner</th><th>Price</th><th>Hash</th><th>Power</th><th></th></tr></thead>
+          <tbody id="hw-shop"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- MARKET -->
+  <div class="panel" id="panel-market">
+    <div class="grid">
+      <div class="card">
+        <h3>Trade HSC</h3>
+        <div class="form-group">
+          <label>Action</label>
+          <select id="trade-action">
+            <option value="buy">Buy HSC</option>
+            <option value="sell">Sell HSC</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Amount (HSC)</label>
+          <input type="number" id="trade-amount" min="1" step="1" value="1000">
+        </div>
+        <div class="sub" id="trade-preview">You will pay: —</div>
+        <button class="btn" id="btn-trade" style="width:100%;margin-top:12px">Execute Trade</button>
+        <div class="sub" style="margin-top:8px">Trading Fee: 5% (goes to liquidity)</div>
+      </div>
+      <div class="card">
+        <h3>Liquidity Pool (AMM)</h3>
+        <div class="row"><span>HSC Reserve</span><span id="amm-hsc">0</span></div>
+        <div class="row"><span>USD Reserve</span><span id="amm-usd">$0</span></div>
+        <div class="row"><span>k (constant)</span><span id="amm-k">—</span></div>
+        <div class="row"><span>Current Price</span><span id="amm-price">$0.001</span></div>
+        <div class="row"><span>Market Confidence</span><span id="amm-conf">0</span></div>
+        <div class="row"><span>Price Multiplier</span><span id="amm-mult">1.00x</span></div>
+      </div>
+      <div class="card">
+        <h3>Quick Actions</h3>
+        <button class="btn btn-secondary btn-sm" style="width:100%;margin-bottom:8px" onclick="quickTrade('buy', 0.1)">Buy 10% of cash</button>
+        <button class="btn btn-secondary btn-sm" style="width:100%;margin-bottom:8px" onclick="quickTrade('sell', 0.25)">Sell 25% of HSC</button>
+        <button class="btn btn-secondary btn-sm" style="width:100%;margin-bottom:8px" onclick="quickTrade('sell', 0.5)">Sell 50% of HSC</button>
+        <button class="btn btn-secondary btn-sm" style="width:100%" onclick="quickTrade('sell', 1)">Sell All HSC</button>
+      </div>
+    </div>
+
+    <div class="grid" style="margin-top:16px">
+      <div class="card" style="grid-column: 1 / -1">
+        <h3>Candlestick Chart · 10s timeframe (last 20 candles)</h3>
+        <canvas id="candleCanvas"></canvas>
+      </div>
+      <div class="card" style="grid-column: 1 / -1">
+        <h3>Price History</h3>
+        <div class="tf-buttons" id="tf-buttons">
+          <button data-tf="1m" class="active">1 Min</button>
+          <button data-tf="10m">10 Min</button>
+          <button data-tf="1h">1 Hour</button>
+          <button data-tf="1d">1 Day</button>
+          <button data-tf="10d">10 Days</button>
+          <button data-tf="100d">100 Days</button>
+          <button data-tf="1y">1 Year</button>
+        </div>
+        <div class="chart-container tall">
+          <canvas id="lineChart"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- WALLET -->
+  <div class="panel" id="panel-wallet">
+    <div class="grid">
+      <div class="card">
+        <h3>Balances</h3>
+        <div class="row"><span>Cash (USD)</span><span class="big-number" style="font-size:1.2rem" id="wal-cash">$0</span></div>
+        <div class="row"><span>Hashcoin (HSC)</span><span class="big-number" style="font-size:1.2rem" id="wal-hsc">0</span></div>
+        <div class="row"><span>Portfolio Value</span><span id="wal-portfolio">$0</span></div>
+      </div>
+      <div class="card">
+        <h3>Position</h3>
+        <div class="row"><span>Average Entry Price</span><span id="wal-avg">—</span></div>
+        <div class="row"><span>Current Price</span><span id="wal-price">—</span></div>
+        <div class="row"><span>Unrealized P/L</span><span id="wal-pnl">—</span></div>
+        <div class="row"><span>Unrealized P/L %</span><span id="wal-pnl-pct">—</span></div>
+      </div>
+      <div class="card">
+        <h3>Lifetime Stats</h3>
+        <div class="row"><span>Total HSC Mined</span><span id="wal-mined">0</span></div>
+        <div class="row"><span>Total Bought</span><span id="wal-bought">0</span></div>
+        <div class="row"><span>Total Sold</span><span id="wal-sold">0</span></div>
+        <div class="row"><span>Realized P/L</span><span id="wal-realized">$0</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- UPGRADES -->
+  <div class="panel" id="panel-upgrades">
+    <div class="card" style="margin-bottom:16px">
+      <h3>Progress</h3>
+      <div class="row"><span>Level</span><span id="upg-level">1</span></div>
+      <div class="row"><span>XP</span><span id="upg-xp">0 / 10,000</span></div>
+      <div class="progress-bar"><div class="fill" id="upg-xp-bar" style="width:0%"></div></div>
+      <div class="row" style="margin-top:10px"><span>Upgrade Keys</span><span id="upg-keys">0</span></div>
+      <div class="row"><span>Specialization</span><span id="upg-spec">None</span></div>
+    </div>
+    <h3 style="margin-bottom:12px;color:var(--muted);font-size:0.9rem">UPGRADE TREE</h3>
+    <div class="upgrade-grid" id="upgrade-list"></div>
+    <div class="card" style="margin-top:16px" id="spec-card">
+      <h3>Final Specialization (requires all upgrades)</h3>
+      <p class="sub" style="margin-bottom:12px">Cost: 100 Keys · Permanent choice</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn btn-purple" id="spec-mining" disabled>Mining Master</button>
+        <button class="btn btn-purple" id="spec-trading" disabled>Trading Master</button>
+        <button class="btn btn-purple" id="spec-pool" disabled>Pool Master</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- NEWS -->
+  <div class="panel" id="panel-news">
+    <div class="card">
+      <h3>News Feed</h3>
+      <div class="news-feed" id="news-list"></div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  HASHCOIN · All progress saved to localStorage · Max Supply 21,000,000,000 HSC
+</footer>
+
+<div class="toast" id="toast"></div>
+
+<div class="modal-overlay" id="modal-gameover">
+  <div class="modal">
+    <h2>💀 Bankruptcy</h2>
+    <p>You ran out of cash and cannot pay electricity. Game Over.</p>
+    <div class="modal-actions">
+      <button class="btn btn-danger" onclick="resetGame()">Start New Game</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-win">
+  <div class="modal">
+    <h2>🏆 Victory!</h2>
+    <p>The entire 21 billion HSC supply has been mined. You are among the legends of Hashcoin.</p>
+    <div class="modal-actions">
+      <button class="btn" onclick="document.getElementById('modal-win').classList.remove('show')">Continue</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===================== CONSTANTS =====================
+const MAX_SUPPLY = 21000000000;
+const BLOCK_TIME = 10000; // ms
+const HALVING_INTERVAL = 100000;
+const INITIAL_REWARD = 105000;
+const BASE_SOLO_CHANCE = 0.20;
+const LUCK_RANGE = 0.03;
+const XP_PER_LEVEL = 1000;
+const ELEC_RATE = 0.10; // $/kWh
+const TRADE_FEE = 0.05;
+const OFFLINE_ELEC_MULT = 0.10;
+
+const HARDWARE = [
+  { id: 'metal',   name: 'Metal Miner',   price: 200,  hashrate: 20,    power: 100 },
+  { id: 'bronze',  name: 'Bronze Miner',  price: 500,  hashrate: 60,    power: 250 },
+  { id: 'silver',  name: 'Silver Miner',  price: 900,  hashrate: 160,   power: 500 },
+  { id: 'gold',    name: 'Gold Miner',    price: 1700, hashrate: 720,   power: 1750 },
+  { id: 'diamond', name: 'Diamond Miner', price: 2900, hashrate: 6400,  power: 12750 }
+];
+
+const POOLS = {
+  alpha: { name: 'Alpha', baseHash: 800,  maxMiners: 10, color: '#00d4aa' },
+  beta:  { name: 'Beta',  baseHash: 2200, maxMiners: 10, color: '#00b4d8' },
+  gamma: { name: 'Gamma', baseHash: 4500, maxMiners: 10, color: '#a371f7' },
+  delta: { name: 'Delta', baseHash: 9000, maxMiners: 10, color: '#d29922' }
+};
+
+const UPGRADE_DEFS = [
+  // Tier I - 1 key
+  { id: 'elec1', name: 'Efficient PSU I', desc: 'Electricity cost -8%', tier: 1, cost: 1, type: 'elec', value: 0.08 },
+  { id: 'hash1', name: 'Overclock I', desc: 'Hashrate +5%', tier: 1, cost: 1, type: 'hash', value: 0.05 },
+  { id: 'fee1',  name: 'Smart Router I', desc: 'Trading fee -0.5%', tier: 1, cost: 1, type: 'fee', value: 0.005 },
+  { id: 'cap1',  name: 'Rack Expansion I', desc: 'Hardware capacity +20', tier: 1, cost: 1, type: 'cap', value: 20 },
+  // Tier II - 3 keys
+  { id: 'elec2', name: 'Efficient PSU II', desc: 'Electricity cost -12%', tier: 2, cost: 3, type: 'elec', value: 0.12 },
+  { id: 'hash2', name: 'Overclock II', desc: 'Hashrate +8%', tier: 2, cost: 3, type: 'hash', value: 0.08 },
+  { id: 'fee2',  name: 'Smart Router II', desc: 'Trading fee -1%', tier: 2, cost: 3, type: 'fee', value: 0.01 },
+  { id: 'cap2',  name: 'Rack Expansion II', desc: 'Hardware capacity +40', tier: 2, cost: 3, type: 'cap', value: 40 },
+  // Tier III - 7 keys
+  { id: 'elec3', name: 'Efficient PSU III', desc: 'Electricity cost -15%', tier: 3, cost: 7, type: 'elec', value: 0.15 },
+  { id: 'hash3', name: 'Overclock III', desc: 'Hashrate +12%', tier: 3, cost: 7, type: 'hash', value: 0.12 },
+  { id: 'fee3',  name: 'Smart Router III', desc: 'Trading fee -1.5%', tier: 3, cost: 7, type: 'fee', value: 0.015 },
+  { id: 'cap3',  name: 'Rack Expansion III', desc: 'Hardware capacity +80', tier: 3, cost: 7, type: 'cap', value: 80 },
+  // Tier IV - 18 keys
+  { id: 'elec4', name: 'Efficient PSU IV', desc: 'Electricity cost -18%', tier: 4, cost: 18, type: 'elec', value: 0.18 },
+  { id: 'hash4', name: 'Overclock IV', desc: 'Hashrate +18%', tier: 4, cost: 18, type: 'hash', value: 0.18 },
+  { id: 'fee4',  name: 'Smart Router IV', desc: 'Trading fee -2%', tier: 4, cost: 18, type: 'fee', value: 0.02 },
+  { id: 'cap4',  name: 'Rack Expansion IV', desc: 'Hardware capacity +150', tier: 4, cost: 18, type: 'cap', value: 150 },
+  // Tier V - 40 keys
+  { id: 'elec5', name: 'Efficient PSU V', desc: 'Electricity cost -20%', tier: 5, cost: 40, type: 'elec', value: 0.20 },
+  { id: 'hash5', name: 'Overclock V', desc: 'Hashrate +25%', tier: 5, cost: 40, type: 'hash', value: 0.25 },
+  { id: 'fee5',  name: 'Smart Router V', desc: 'Trading fee -2.5%', tier: 5, cost: 40, type: 'fee', value: 0.025 },
+  { id: 'cap5',  name: 'Rack Expansion V', desc: 'Hardware capacity +300', tier: 5, cost: 40, type: 'cap', value: 300 }
+];
+
+// ===================== GAME STATE =====================
+let G = null;
+
+function defaultState() {
+  return {
+    cash: 2000,
+    hsc: 0,
+    xp: 0,
+    level: 1,
+    keys: 0,
+    hardware: { metal: 1, bronze: 0, silver: 0, gold: 0, diamond: 0 },
+    capacityBase: 20,
+    miningMode: 'offline', // offline | solo | pool-alpha | ...
+    blocksFound: 0,
+    attempts: 0,
+    totalHscMined: 0,
+    totalBought: 0,
+    totalSold: 0,
+    realizedPnL: 0,
+    avgEntry: 0, // weighted average entry price
+    totalCostBasis: 0,
+    // Blockchain
+    totalBlocks: 0,
+    networkMined: 0, // total HSC ever mined by network
+    // Market
+    reserveHSC: 0,
+    reserveUSD: 0,
+    confidence: 0,
+    volume24h: 0,
+    volumeResetAt: Date.now() + 86400000,
+    // Price history for charts
+    // ticks: every ~10s close price {t, p}
+    priceTicks: [],
+    // candles: last 20 completed 10s OHLC {t, o, h, l, c}
+    candles: [],
+    currentCandle: null,
+    // Upgrades
+    unlocked: {},
+    specialization: null, // mining | trading | pool
+    // Session / runtime
+    lastTick: Date.now(),
+    lastSave: Date.now(),
+    sessionElec: 0,
+    sessionXP: 0,
+    news: [],
+    gameOver: false,
+    won: false,
+    // For long play balancing
+    networkBaseHash: 1800 // starts high for long progression
+  };
+}
+
+
+// ===================== UTILS =====================
+function fmt(n, dec = 2) {
+  if (n >= 1e9) return (n / 1e9).toFixed(3) + 'B';
+  if (n >= 1e6) return (n / 1e6).toFixed(3) + 'M';
+  if (n >= 1e3) return (n / 1e3).toFixed(2) + 'K';
+  return Number(n).toFixed(dec);
+}
+function fmtMoney(n) {
+  if (Math.abs(n) >= 1e6) return '$' + (n / 1e6).toFixed(3) + 'M';
+  if (Math.abs(n) >= 1e3) return '$' + (n / 1e3).toFixed(2) + 'K';
+  return '$' + n.toFixed(2);
+}
+function fmtHSC(n) {
+  if (n >= 1e9) return (n / 1e9).toFixed(4) + 'B';
+  if (n >= 1e6) return (n / 1e6).toFixed(3) + 'M';
+  if (n >= 1e3) return (n / 1e3).toFixed(2) + 'K';
+  return n.toFixed(2);
+}
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function rand(a, b) { return a + Math.random() * (b - a); }
+function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+// ===================== CORE CALCULATIONS =====================
+function getHardwareStats() {
+  let hash = 0, power = 0, count = 0;
+  for (const h of HARDWARE) {
+    const q = G.hardware[h.id] || 0;
+    hash += q * h.hashrate;
+    power += q * h.power;
+    count += q;
+  }
+  // Hashrate bonus from upgrades
+  let mult = 1;
+  for (const u of UPGRADE_DEFS) {
+    if (G.unlocked[u.id] && u.type === 'hash') mult += u.value;
+  }
+  if (G.specialization === 'mining') mult += 0.35;
+  hash *= mult;
+  return { hashrate: hash, power, count };
+}
+
+function getCapacity() {
+  let cap = G.capacityBase;
+  for (const u of UPGRADE_DEFS) {
+    if (G.unlocked[u.id] && u.type === 'cap') cap += u.value;
+  }
+  return Math.min(cap, 2000);
+}
+
+function getElecMult() {
+  let mult = 1;
+  for (const u of UPGRADE_DEFS) {
+    if (G.unlocked[u.id] && u.type === 'elec') mult -= u.value;
+  }
+  return Math.max(0.15, mult); // floor 15% of original
+}
+
+function getTradeFee() {
+  let fee = TRADE_FEE;
+  for (const u of UPGRADE_DEFS) {
+    if (G.unlocked[u.id] && u.type === 'fee') fee -= u.value;
+  }
+  if (G.specialization === 'trading') fee -= 0.02;
+  return Math.max(0.005, fee);
+}
+
+function getCurrentReward() {
+  const halvings = Math.floor(G.totalBlocks / HALVING_INTERVAL);
+  return INITIAL_REWARD / Math.pow(2, halvings);
+}
+
+function getNetworkHashrate() {
+  // Grows slowly with total blocks for long progression
+  const growth = 1 + Math.log10(1 + G.totalBlocks / 5000) * 0.8;
+  return G.networkBaseHash * growth;
+}
+
+function getPrice() {
+  // Pure AMM price * confidence multiplier
+  if (G.reserveHSC <= 0) return 0;
+  const base = G.reserveUSD / G.reserveHSC;
+  // Confidence 0-100 → multiplier 0.88 to 1.12
+  const confMult = 0.88 + (G.confidence / 100) * 0.24;
+  return base * confMult;
+}
+
+// ===================== PRICE HISTORY & CHARTS =====================
+const MAX_TICKS = 4000;       // ~11 hours of 10s data
+const MAX_CANDLES = 20;
+
+function recordPrice() {
+  if (!G) return;
+  const now = Date.now();
+  const p = getPrice();
+  if (!p || p <= 0) return;
+
+  // Tick history (for line charts)
+  G.priceTicks.push({ t: now, p });
+  if (G.priceTicks.length > MAX_TICKS) {
+    G.priceTicks = G.priceTicks.slice(-MAX_TICKS);
+  }
+
+  // Candlestick 10s OHLC
+  const candleStart = Math.floor(now / BLOCK_TIME) * BLOCK_TIME;
+  if (!G.currentCandle || G.currentCandle.t !== candleStart) {
+    // Close previous
+    if (G.currentCandle) {
+      G.candles.push(G.currentCandle);
+      if (G.candles.length > MAX_CANDLES) G.candles.shift();
+    }
+    G.currentCandle = { t: candleStart, o: p, h: p, l: p, c: p };
+  } else {
+    G.currentCandle.h = Math.max(G.currentCandle.h, p);
+    G.currentCandle.l = Math.min(G.currentCandle.l, p);
+    G.currentCandle.c = p;
+  }
+}
+
+function getCandlesForChart() {
+  const list = G.candles.slice();
+  if (G.currentCandle) list.push(G.currentCandle);
+  return list.slice(-MAX_CANDLES);
+}
+
+function getLineData(tf) {
+  const now = Date.now();
+  const spans = {
+    '1m': 60 * 1000,
+    '10m': 10 * 60 * 1000,
+    '1h': 60 * 60 * 1000,
+    '1d': 24 * 60 * 60 * 1000,
+    '10d': 10 * 24 * 60 * 60 * 1000,
+    '100d': 100 * 24 * 60 * 60 * 1000,
+    '1y': 365 * 24 * 60 * 60 * 1000
+  };
+  const span = spans[tf] || spans['1m'];
+  const from = now - span;
+  let points = (G.priceTicks || []).filter(x => x.t >= from);
+  // Downsample if too many
+  const maxPts = 120;
+  if (points.length > maxPts) {
+    const step = Math.ceil(points.length / maxPts);
+    points = points.filter((_, i) => i % step === 0);
+  }
+  // If no data yet, seed with current
+  if (points.length === 0) {
+    const p = getPrice();
+    points = [{ t: now - span, p }, { t: now, p }];
+  }
+  return points;
+}
+
+let lineChartInstance = null;
+let currentTF = '1m';
+
+function drawCandles() {
+  const canvas = document.getElementById('candleCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width * dpr;
+  canvas.height = 240 * dpr;
+  ctx.scale(dpr, dpr);
+  const W = rect.width;
+  const H = 240;
+  ctx.clearRect(0, 0, W, H);
+
+  const candles = getCandlesForChart();
+  if (candles.length === 0) {
+    ctx.fillStyle = '#8b949e';
+    ctx.font = '13px sans-serif';
+    ctx.fillText('Waiting for price data...', 16, H / 2);
+    return;
+  }
+
+  let minP = Infinity, maxP = -Infinity;
+  for (const c of candles) {
+    minP = Math.min(minP, c.l);
+    maxP = Math.max(maxP, c.h);
+  }
+  const pad = (maxP - minP) * 0.08 || maxP * 0.02 || 0.00001;
+  minP -= pad;
+  maxP += pad;
+  const range = maxP - minP || 1;
+
+  const n = candles.length;
+  const gap = 4;
+  const candleW = Math.max(6, (W - 40) / n - gap);
+  const left = 30;
+
+  // Grid
+  ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 4; i++) {
+    const y = 20 + (H - 40) * (i / 3);
+    ctx.beginPath();
+    ctx.moveTo(left, y);
+    ctx.lineTo(W - 10, y);
+    ctx.stroke();
+    const val = maxP - (range * i / 3);
+    ctx.fillStyle = '#8b949e';
+    ctx.font = '10px sans-serif';
+    ctx.fillText(val.toFixed(6), 2, y + 3);
+  }
+
+  candles.forEach((c, i) => {
+    const x = left + i * (candleW + gap) + candleW / 2;
+    const yO = 20 + (H - 40) * (1 - (c.o - minP) / range);
+    const yC = 20 + (H - 40) * (1 - (c.c - minP) / range);
+    const yH = 20 + (H - 40) * (1 - (c.h - minP) / range);
+    const yL = 20 + (H - 40) * (1 - (c.l - minP) / range);
+    const up = c.c >= c.o;
+    const col = up ? '#3fb950' : '#f85149';
+    // Wick
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(x, yH);
+    ctx.lineTo(x, yL);
+    ctx.stroke();
+    // Body
+    const bodyTop = Math.min(yO, yC);
+    const bodyH = Math.max(2, Math.abs(yC - yO));
+    ctx.fillStyle = col;
+    ctx.fillRect(x - candleW / 2, bodyTop, candleW, bodyH);
+  });
+}
+
+function updateLineChart() {
+  const canvas = document.getElementById('lineChart');
+  if (!canvas || typeof Chart === 'undefined') return;
+  const data = getLineData(currentTF);
+  const labels = data.map(d => {
+    const dt = new Date(d.t);
+    if (currentTF === '1m' || currentTF === '10m') return dt.toLocaleTimeString();
+    if (currentTF === '1h' || currentTF === '1d') return dt.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    return dt.toLocaleDateString();
+  });
+  const prices = data.map(d => d.p);
+
+  if (lineChartInstance) {
+    lineChartInstance.data.labels = labels;
+    lineChartInstance.data.datasets[0].data = prices;
+    lineChartInstance.update('none');
+    return;
+  }
+
+  lineChartInstance = new Chart(canvas, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: 'HSC Price',
+        data: prices,
+        borderColor: '#00d4aa',
+        backgroundColor: 'rgba(0,212,170,0.08)',
+        borderWidth: 2,
+        pointRadius: 0,
+        pointHoverRadius: 4,
+        fill: true,
+        tension: 0.25
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: ctx => '$' + Number(ctx.raw).toFixed(6)
+          }
+        }
+      },
+      scales: {
+        x: {
+          ticks: { color: '#8b949e', maxTicksLimit: 8, font: { size: 10 } },
+          grid: { color: 'rgba(255,255,255,0.04)' }
+        },
+        y: {
+          ticks: {
+            color: '#8b949e',
+            font: { size: 10 },
+            callback: v => '$' + Number(v).toFixed(5)
+          },
+          grid: { color: 'rgba(255,255,255,0.04)' }
+        }
+      }
+    }
+  });
+}
+
+function getPlayerHashrate() {
+  return getHardwareStats().hashrate;
+}
+
+
+function getSoloChance() {
+  const playerH = getPlayerHashrate();
+  const netH = getNetworkHashrate();
+  // Hashrate bonus: scales with relative power
+  const bonus = Math.min(0.45, (playerH / (netH + playerH)) * 0.7);
+  // Difficulty penalty grows with network
+  const diff = Math.min(0.35, (netH / 5000) * 0.15);
+  const base = BASE_SOLO_CHANCE + bonus - diff;
+  return clamp(base, 0.02, 0.85);
+}
+
+function getPoolShare(poolId) {
+  const p = POOLS[poolId];
+  if (!p) return 0;
+  const playerH = getPlayerHashrate();
+  let poolTotal = p.baseHash;
+  if (G.miningMode === 'pool-' + poolId) poolTotal += playerH;
+  // Specialization boost for pool master
+  if (G.specialization === 'pool' && G.miningMode === 'pool-' + poolId) {
+    poolTotal *= 1.25;
+  }
+  return playerH / poolTotal;
+}
+
+// ===================== MINING TICK =====================
+function processMiningTick(isOffline = false) {
+  if (G.gameOver || G.miningMode === 'offline') return;
+
+  const stats = getHardwareStats();
+  if (stats.hashrate <= 0) return;
+
+  G.attempts++;
+  const reward = getCurrentReward();
+  let found = false;
+  let playerReward = 0;
+  let xpGain = 0;
+
+  if (G.miningMode === 'solo') {
+    xpGain = 10;
+    const chance = getSoloChance() + (Math.random() * LUCK_RANGE * 2 - LUCK_RANGE);
+    if (Math.random() < clamp(chance, 0.01, 0.9)) {
+      found = true;
+      playerReward = reward;
+      G.blocksFound++;
+    }
+  } else if (G.miningMode.startsWith('pool-')) {
+    xpGain = 1;
+    const poolId = G.miningMode.replace('pool-', '');
+    const pool = POOLS[poolId];
+    // Pool finds block with high probability relative to network
+    const poolHash = pool.baseHash + (G.miningMode === 'pool-' + poolId ? getPlayerHashrate() : 0);
+    const netH = getNetworkHashrate();
+    const poolChance = clamp(0.35 + (poolHash / (netH + poolHash)) * 0.5, 0.2, 0.75);
+    if (Math.random() < poolChance) {
+      found = true;
+      const share = getPoolShare(poolId);
+      playerReward = reward * share;
+      if (share > 0.001) G.blocksFound++; // count as found if meaningful share
+    }
+  }
+
+  if (xpGain > 0) {
+    G.xp += xpGain;
+    G.sessionXP += xpGain;
+    checkLevelUp();
+  }
+
+  if (playerReward > 0) {
+    G.hsc += playerReward;
+    G.totalHscMined += playerReward;
+    G.networkMined += playerReward;
+    addNews(`⛏️ You found a block! +${fmtHSC(playerReward)} HSC`);
+    toast(`Block found! +${fmtHSC(playerReward)} HSC`, 'success');
+  }
+
+  // Network always advances a block (simplified)
+  G.totalBlocks++;
+  // Network mints the rest of the reward (if player didn't get full)
+  if (!found || G.miningMode !== 'solo') {
+    // Approximate network minting
+    G.networkMined += reward * 0.92; // most of reward goes to network
+  } else {
+    G.networkMined += reward; // already added player part, but ok for total
+  }
+  // Cap
+  if (G.networkMined > MAX_SUPPLY) G.networkMined = MAX_SUPPLY;
+
+  // Electricity
+  const hours = BLOCK_TIME / 3600000;
+  let elecCost = (stats.power / 1000) * hours * ELEC_RATE * getElecMult();
+  if (isOffline) elecCost *= OFFLINE_ELEC_MULT;
+  G.cash -= elecCost;
+  G.sessionElec += elecCost;
+
+  recordPrice();
+  checkBankruptcy();
+  checkWin();
+}
+
+
+// ===================== MARKET / AMM =====================
+function applyAMMTrade(hscAmount, isBuy) {
+  // Constant product: x * y = k
+  // Fee goes back into the pool (added to reserves)
+  const fee = getTradeFee();
+  let hscIn, usdIn, hscOut, usdOut;
+
+  if (isBuy) {
+    // Player buys HSC with USD
+    // How much USD needed for hscAmount (after fee)
+    // Using formula for constant product buy
+    const k = G.reserveHSC * G.reserveUSD;
+    const newHSC = G.reserveHSC - hscAmount;
+    if (newHSC <= 0) return null;
+    const newUSD = k / newHSC;
+    const usdNeeded = newUSD - G.reserveUSD;
+    const feeAmount = usdNeeded * fee;
+    const totalUSD = usdNeeded + feeAmount;
+    if (G.cash < totalUSD) return null;
+    // Apply
+    G.cash -= totalUSD;
+    G.hsc += hscAmount;
+    G.reserveHSC -= hscAmount;
+    G.reserveUSD += usdNeeded + feeAmount; // fee stays in pool
+    // Cost basis
+    G.totalCostBasis += totalUSD;
+    G.totalBought += hscAmount;
+    if (G.hsc > 0) G.avgEntry = G.totalCostBasis / G.hsc;
+    G.volume24h += hscAmount;
+    recordPrice();
+    return { paid: totalUSD, received: hscAmount, fee: feeAmount };
+  } else {
+    // Player sells HSC for USD
+    if (G.hsc < hscAmount) return null;
+    const k = G.reserveHSC * G.reserveUSD;
+    const newHSC = G.reserveHSC + hscAmount;
+    const newUSD = k / newHSC;
+    const usdOut = G.reserveUSD - newUSD;
+    const feeAmount = usdOut * fee;
+    const netUSD = usdOut - feeAmount;
+    // Apply
+    G.hsc -= hscAmount;
+    G.cash += netUSD;
+    G.reserveHSC += hscAmount;
+    G.reserveUSD -= usdOut;
+    G.reserveUSD += feeAmount; // fee back to pool
+    // Realized PnL approx
+    const costOfSold = (G.avgEntry || 0) * hscAmount;
+    G.realizedPnL += netUSD - costOfSold;
+    G.totalCostBasis = Math.max(0, G.totalCostBasis - costOfSold);
+    G.totalSold += hscAmount;
+    if (G.hsc <= 0) {
+      G.avgEntry = 0;
+      G.totalCostBasis = 0;
+    } else {
+      G.avgEntry = G.totalCostBasis / G.hsc;
+    }
+    G.volume24h += hscAmount;
+    recordPrice();
+    return { paid: hscAmount, received: netUSD, fee: feeAmount };
+  }
+}
+
+
+function npcTrade() {
+  // Retail traders — confidence driven
+  // When confidence > 50 → strong buy bias + target avg trade value > $100
+  const conf = G.confidence;
+  const price = getPrice();
+  if (price <= 0) return;
+
+  let isBuy;
+  if (conf > 50) {
+    // Bullish: 70-85% chance buy
+    isBuy = Math.random() < (0.55 + (conf - 50) / 100 * 0.4);
+  } else if (conf < 40) {
+    // Bearish: mostly sell
+    isBuy = Math.random() < 0.30;
+  } else {
+    isBuy = Math.random() < 0.50;
+  }
+
+  let size;
+  if (isBuy && conf > 50) {
+    // Target USD value roughly $120 – $800 (avg well above $100)
+    const usdTarget = rand(120, 900);
+    size = Math.floor(usdTarget / price);
+    size = clamp(size, 500, 150000); // safety bounds
+  } else if (isBuy) {
+    const usdTarget = rand(40, 250);
+    size = Math.floor(usdTarget / price);
+    size = clamp(size, 200, 50000);
+  } else {
+    // Sell
+    size = Math.floor(rand(400, 12000));
+  }
+
+  if (size < 10) return;
+  simulateNPCTrade(size, isBuy, 'retail');
+}
+
+function minerSell() {
+  // Miners always sell, but size reduced when market is bullish
+  const conf = G.confidence;
+  let size;
+  if (conf > 60) {
+    size = rand(2000, 18000);   // light selling in bull
+  } else if (conf < 35) {
+    size = rand(15000, 120000); // panic sell
+  } else {
+    size = rand(6000, 50000);
+  }
+  simulateNPCTrade(size, false, 'miner');
+}
+
+function whaleTrade() {
+  const conf = G.confidence;
+  const price = getPrice();
+  if (price <= 0) return;
+
+  // Whales follow confidence more strongly
+  let isBuy;
+  if (conf >= 55) {
+    isBuy = Math.random() < 0.72;
+  } else if (conf <= 40) {
+    isBuy = Math.random() < 0.28;
+  } else {
+    isBuy = Math.random() < 0.48;
+  }
+
+  let size;
+  if (isBuy) {
+    // Large buy, USD value usually several thousand dollars
+    const usdTarget = rand(800, 12000);
+    size = Math.floor(usdTarget / price);
+    size = clamp(size, 50000, 3000000);
+  } else {
+    size = rand(150000, 2000000);
+  }
+
+  simulateNPCTrade(size, isBuy, 'whale');
+  if (isBuy) {
+    G.confidence = clamp(G.confidence + rand(2, 7), 0, 100);
+    addNews(`🐋 Whale bought ${fmtHSC(size)} HSC`);
+  } else {
+    G.confidence = clamp(G.confidence - rand(3, 9), 0, 100);
+    addNews(`🐋 Whale dumped ${fmtHSC(size)} HSC`);
+  }
+}
+
+function simulateNPCTrade(hscAmount, isBuy, type) {
+  const fee = 0.05;
+  if (hscAmount <= 0 || !G) return;
+
+  if (isBuy) {
+    if (hscAmount < 10 || G.reserveHSC <= hscAmount + 5) return;
+
+    const k = G.reserveHSC * G.reserveUSD;
+    const newHSC = G.reserveHSC - hscAmount;
+    if (newHSC <= 1) return;
+    const newUSD = k / newHSC;
+    const usdIn = newUSD - G.reserveUSD;
+    G.reserveHSC = newHSC;
+    G.reserveUSD = newUSD + usdIn * fee;
+    G.volume24h += hscAmount;
+    if (type === 'retail') G.confidence = clamp(G.confidence + 0.3, 0, 100);
+  } else {
+    const k = G.reserveHSC * G.reserveUSD;
+    const newHSC = G.reserveHSC + hscAmount;
+    const newUSD = k / newHSC;
+    const usdOut = G.reserveUSD - newUSD;
+    G.reserveHSC = newHSC;
+    G.reserveUSD = newUSD + Math.max(0, usdOut) * fee;
+    G.volume24h += hscAmount;
+    if (type === 'miner') G.confidence = clamp(G.confidence - 0.3, 0, 100);
+  }
+  recordPrice();
+}
+
+
+
+
+
+// ===================== LEVEL / UPGRADES =====================
+function checkLevelUp() {
+  while (G.xp >= XP_PER_LEVEL) {
+    G.xp -= XP_PER_LEVEL;
+    G.level++;
+    G.keys++;
+    addNews(`🎉 Level up! You are now level ${G.level}. +1 Upgrade Key`);
+    toast(`Level ${G.level}! +1 Key`, 'success');
+  }
+}
+
+function unlockUpgrade(id) {
+  const def = UPGRADE_DEFS.find(u => u.id === id);
+  if (!def || G.unlocked[id]) return;
+  if (G.keys < def.cost) {
+    toast('Not enough keys', 'danger');
+    return;
+  }
+  // Check previous tier roughly (simple: all lower tier of same type optional, just cost)
+  G.keys -= def.cost;
+  G.unlocked[id] = true;
+  toast(`Unlocked: ${def.name}`, 'success');
+  addNews(`🔧 Upgrade unlocked: ${def.name}`);
+  saveGame();
+  renderUpgrades();
+  updateUI();
+}
+
+function canSpecialize() {
+  return UPGRADE_DEFS.every(u => G.unlocked[u.id]) && !G.specialization && G.keys >= 100;
+}
+
+function chooseSpec(type) {
+  if (!canSpecialize()) return;
+  G.keys -= 100;
+  G.specialization = type;
+  addNews(`⭐ Specialization chosen: ${type.toUpperCase()} MASTER`);
+  toast(`You are now a ${type} Master!`, 'success');
+  saveGame();
+  updateUI();
+}
+
+// ===================== NEWS / UI HELPERS =====================
+function addNews(text) {
+  G.news.unshift({ text, time: Date.now() });
+  if (G.news.length > 80) G.news.pop();
+}
+
+function toast(msg, type = '') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast show ' + type;
+  setTimeout(() => el.classList.remove('show'), 3200);
+}
+
+// ===================== BANKRUPTCY / WIN =====================
+function checkBankruptcy() {
+  if (G.cash < 0) {
+    // Try to auto-sell some HSC to cover
+    if (G.hsc > 0) {
+      const need = Math.abs(G.cash) * 1.15;
+      const price = getPrice();
+      let sellAmt = Math.min(G.hsc, Math.ceil(need / price));
+      const res = applyAMMTrade(sellAmt, false);
+      if (res && G.cash >= 0) {
+        addNews('⚠️ Auto-sold HSC to cover electricity');
+        return;
+      }
+    }
+    if (G.cash < 0) {
+      G.gameOver = true;
+      G.miningMode = 'offline';
+      document.getElementById('modal-gameover').classList.add('show');
+      saveGame();
+    }
+  }
+}
+
+function checkWin() {
+  if (G.networkMined >= MAX_SUPPLY && !G.won) {
+    G.won = true;
+    document.getElementById('modal-win').classList.add('show');
+    addNews('🏆 ENTIRE SUPPLY MINED! The Hashcoin era ends.');
+  }
+}
+
+// ===================== SAVE / LOAD =====================
+function saveGame() {
+  G.lastSave = Date.now();
+  localStorage.setItem('hashcoin_save', JSON.stringify(G));
+}
+
+function loadGame() {
+  const raw = localStorage.getItem('hashcoin_save');
+  if (raw) {
+    try {
+      G = JSON.parse(raw);
+      // Migrate missing fields
+      const def = defaultState();
+      for (const k of Object.keys(def)) {
+        if (G[k] === undefined) G[k] = def[k];
+      }
+      return true;
+    } catch (e) {
+      G = defaultState();
+      return false;
+    }
+  }
+  G = defaultState();
+  return false;
+}
+
+function resetGame() {
+  localStorage.removeItem('hashcoin_save');
+  G = defaultState();
+  document.getElementById('modal-gameover').classList.remove('show');
+  addNews('New game started. Welcome, miner.');
+  saveGame();
+  updateUI();
+  renderAll();
+}
+
+// ===================== OFFLINE PROGRESS =====================
+function processOffline() {
+  const now = Date.now();
+  const elapsed = now - (G.lastTick || now);
+  if (elapsed < 15000) {
+    G.lastTick = now;
+    return;
+  }
+  // Cap offline simulation to 48 hours for performance & balance
+  const maxOffline = 48 * 3600 * 1000;
+  const simTime = Math.min(elapsed, maxOffline);
+  const ticks = Math.floor(simTime / BLOCK_TIME);
+  if (ticks <= 0) {
+    G.lastTick = now;
+    return;
+  }
+
+  // Approximate: process in batches
+  const batch = Math.min(ticks, 500); // limit iterations
+  const step = Math.floor(ticks / batch) || 1;
+  let totalElec = 0;
+  let totalXP = 0;
+  let totalReward = 0;
+  let blocks = 0;
+
+  const stats = getHardwareStats();
+  const hoursPerTick = BLOCK_TIME / 3600000;
+  const elecPerTick = (stats.power / 1000) * hoursPerTick * ELEC_RATE * getElecMult() * OFFLINE_ELEC_MULT;
+
+  if (G.miningMode !== 'offline' && stats.hashrate > 0) {
+    for (let i = 0; i < batch; i++) {
+      // Expected value approximation for speed
+      let chance = 0;
+      if (G.miningMode === 'solo') {
+        chance = getSoloChance();
+        totalXP += 10 * step;
+      } else if (G.miningMode.startsWith('pool-')) {
+        const poolId = G.miningMode.replace('pool-', '');
+        const pool = POOLS[poolId];
+        const poolHash = pool.baseHash + getPlayerHashrate();
+        const netH = getNetworkHashrate();
+        chance = clamp(0.35 + (poolHash / (netH + poolHash)) * 0.5, 0.2, 0.75) * getPoolShare(poolId);
+        totalXP += 1 * step;
+      }
+      if (Math.random() < chance) {
+        const r = getCurrentReward() * (G.miningMode === 'solo' ? 1 : getPoolShare(G.miningMode.replace('pool-', '')));
+        totalReward += r * step;
+        blocks += step;
+      }
+      totalElec += elecPerTick * step;
+      G.totalBlocks += step;
+      // Network growth
+      G.networkMined += getCurrentReward() * 0.95 * step;
+    }
+  } else {
+    // Still advance network blocks slowly
+    G.totalBlocks += ticks;
+    G.networkMined += getCurrentReward() * 0.9 * ticks;
+  }
+
+  G.hsc += totalReward;
+  G.totalHscMined += totalReward;
+  G.xp += totalXP;
+  G.sessionXP += totalXP;
+  G.cash -= totalElec;
+  G.sessionElec += totalElec;
+  G.blocksFound += blocks;
+  G.attempts += ticks;
+
+  checkLevelUp();
+  if (G.networkMined > MAX_SUPPLY) G.networkMined = MAX_SUPPLY;
+
+  if (totalReward > 0) {
+    addNews(`⏱️ Offline progress: +${fmtHSC(totalReward)} HSC, ${fmt(totalXP,0)} XP (${(simTime/3600000).toFixed(1)}h)`);
+  }
+  checkBankruptcy();
+  checkWin();
+  G.lastTick = now;
+}
+
+// ===================== RENDER =====================
+function updateUI() {
+  if (!G) return;
+  const price = getPrice();
+  const stats = getHardwareStats();
+  const portfolio = G.hsc * price;
+  const pnl = portfolio - (G.avgEntry * G.hsc || 0);
+  const pnlPct = G.avgEntry > 0 ? (price / G.avgEntry - 1) * 100 : 0;
+
+  // Header
+  document.getElementById('hdr-cash').textContent = fmtMoney(G.cash);
+  document.getElementById('hdr-hsc').textContent = fmtHSC(G.hsc);
+  document.getElementById('hdr-price').textContent = '$' + price.toFixed(6);
+  document.getElementById('hdr-level').textContent = G.level;
+
+  // Dashboard
+  document.getElementById('dash-hashrate').textContent = fmt(stats.hashrate, 1) + ' MH/s';
+  document.getElementById('dash-power').textContent = fmt(stats.power, 0) + ' W';
+  document.getElementById('dash-mode').textContent = G.miningMode === 'offline' ? 'Offline' : G.miningMode;
+  document.getElementById('dash-chance').textContent = (G.miningMode === 'solo' ? (getSoloChance()*100).toFixed(1) : '—') + '%';
+  document.getElementById('dash-price').textContent = '$' + price.toFixed(6);
+  document.getElementById('dash-confidence').textContent = G.confidence.toFixed(0);
+  const sent = G.confidence >= 65 ? 'Bullish' : G.confidence <= 35 ? 'Bearish' : 'Neutral';
+  document.getElementById('dash-sentiment').textContent = sent;
+  document.getElementById('dash-volume').textContent = fmtHSC(G.volume24h);
+  document.getElementById('dash-liq-hsc').textContent = fmtHSC(G.reserveHSC);
+  document.getElementById('dash-cash').textContent = fmtMoney(G.cash);
+  document.getElementById('dash-hsc').textContent = fmtHSC(G.hsc);
+  document.getElementById('dash-portfolio').textContent = fmtMoney(portfolio);
+  document.getElementById('dash-avg-entry').textContent = G.avgEntry > 0 ? '$' + G.avgEntry.toFixed(6) : '—';
+  const pnlEl = document.getElementById('dash-pnl');
+  pnlEl.textContent = fmtMoney(pnl);
+  pnlEl.className = pnl >= 0 ? 'positive' : 'negative';
+  document.getElementById('dash-total-mined').textContent = fmtHSC(G.networkMined) + ' / 21B';
+  document.getElementById('dash-blocks-found').textContent = G.blocksFound;
+  document.getElementById('dash-reward').textContent = fmtHSC(getCurrentReward()) + ' HSC';
+  const nextHalving = HALVING_INTERVAL - (G.totalBlocks % HALVING_INTERVAL);
+  document.getElementById('dash-halving').textContent = nextHalving.toLocaleString() + ' blocks';
+  document.getElementById('dash-net-hash').textContent = fmt(getNetworkHashrate(), 0) + ' MH/s';
+
+  // Mining panel
+  document.getElementById('solo-bonus').textContent = ((getSoloChance() - BASE_SOLO_CHANCE + 0.1)*100).toFixed(1) + '% (approx)';
+  document.getElementById('solo-chance').textContent = (getSoloChance()*100).toFixed(1) + '%';
+  document.getElementById('stat-blocks').textContent = G.blocksFound;
+  document.getElementById('stat-attempts').textContent = G.attempts.toLocaleString();
+  document.getElementById('stat-hsc-mined').textContent = fmtHSC(G.totalHscMined);
+  document.getElementById('stat-xp').textContent = G.sessionXP;
+  document.getElementById('stat-elec').textContent = fmtMoney(G.sessionElec);
+  document.getElementById('mining-status-text').textContent = 'Mode: ' + G.miningMode;
+
+  // Hardware
+  const cap = getCapacity();
+  document.getElementById('hw-capacity').textContent = stats.count + ' / ' + cap;
+  document.getElementById('hw-hashrate').textContent = fmt(stats.hashrate, 1) + ' MH/s';
+  document.getElementById('hw-power').textContent = fmt(stats.power, 0) + ' W';
+
+  // Market
+  document.getElementById('amm-hsc').textContent = fmtHSC(G.reserveHSC);
+  document.getElementById('amm-usd').textContent = fmtMoney(G.reserveUSD);
+  document.getElementById('amm-k').textContent = fmt(G.reserveHSC * G.reserveUSD, 0);
+  document.getElementById('amm-price').textContent = '$' + price.toFixed(6);
+  document.getElementById('amm-conf').textContent = G.confidence.toFixed(0);
+  const mult = 0.88 + (G.confidence / 100) * 0.24;
+  document.getElementById('amm-mult').textContent = mult.toFixed(3) + 'x';
+
+  // Wallet
+  document.getElementById('wal-cash').textContent = fmtMoney(G.cash);
+  document.getElementById('wal-hsc').textContent = fmtHSC(G.hsc);
+  document.getElementById('wal-portfolio').textContent = fmtMoney(portfolio);
+  document.getElementById('wal-avg').textContent = G.avgEntry > 0 ? '$' + G.avgEntry.toFixed(6) : '—';
+  document.getElementById('wal-price').textContent = '$' + price.toFixed(6);
+  const wpnl = document.getElementById('wal-pnl');
+  wpnl.textContent = fmtMoney(pnl);
+  wpnl.className = pnl >= 0 ? 'positive' : 'negative';
+  document.getElementById('wal-pnl-pct').textContent = (pnlPct >= 0 ? '+' : '') + pnlPct.toFixed(1) + '%';
+  document.getElementById('wal-mined').textContent = fmtHSC(G.totalHscMined);
+  document.getElementById('wal-bought').textContent = fmtHSC(G.totalBought);
+  document.getElementById('wal-sold').textContent = fmtHSC(G.totalSold);
+  document.getElementById('wal-realized').textContent = fmtMoney(G.realizedPnL);
+
+  // Upgrades
+  document.getElementById('upg-level').textContent = G.level;
+  document.getElementById('upg-xp').textContent = fmt(G.xp, 0) + ' / ' + fmt(XP_PER_LEVEL, 0);
+  document.getElementById('upg-xp-bar').style.width = ((G.xp / XP_PER_LEVEL) * 1000) + '%';
+  document.getElementById('upg-keys').textContent = G.keys;
+  document.getElementById('upg-spec').textContent = G.specialization ? G.specialization.toUpperCase() + ' MASTER' : 'None';
+
+  // Spec buttons
+  const canSpec = canSpecialize();
+  document.getElementById('spec-mining').disabled = !canSpec;
+  document.getElementById('spec-trading').disabled = !canSpec;
+  document.getElementById('spec-pool').disabled = !canSpec;
+
+  // Trade preview
+  updateTradePreview();
+
+  // Charts (throttled lightly by caller)
+  drawCandles();
+  updateLineChart();
+}
+
+function updateTradePreview() {
+  const action = document.getElementById('trade-action').value;
+
+  const amt = parseFloat(document.getElementById('trade-amount').value) || 0;
+  const el = document.getElementById('trade-preview');
+  if (amt <= 0) { el.textContent = 'Enter amount'; return; }
+  // Rough estimate without mutating
+  const price = getPrice();
+  const fee = getTradeFee();
+  if (action === 'buy') {
+    const est = amt * price * (1 + fee);
+    el.textContent = `Est. cost: ${fmtMoney(est)} (incl. fee)`;
+  } else {
+    const est = amt * price * (1 - fee);
+    el.textContent = `Est. receive: ${fmtMoney(est)} (after fee)`;
+  }
+}
+
+function renderHardware() {
+  const owned = document.getElementById('hw-owned');
+  owned.innerHTML = '';
+  for (const h of HARDWARE) {
+    const q = G.hardware[h.id] || 0;
+    if (q <= 0) continue;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${h.name}</td><td>${q}</td><td>${fmt(q * h.hashrate, 0)} MH/s</td><td>${fmt(q * h.power, 0)} W</td>`;
+    owned.appendChild(tr);
+  }
+  if (!owned.children.length) {
+    owned.innerHTML = '<tr><td colspan="4" style="color:var(--muted)">No hardware yet</td></tr>';
+  }
+
+  const shop = document.getElementById('hw-shop');
+  shop.innerHTML = '';
+  const stats = getHardwareStats();
+  const cap = getCapacity();
+  for (const h of HARDWARE) {
+    const tr = document.createElement('tr');
+    const canBuy = G.cash >= h.price && stats.count < cap;
+    tr.innerHTML = `
+      <td>${h.name}</td>
+      <td>${fmtMoney(h.price)}</td>
+      <td>${h.hashrate} MH/s</td>
+      <td>${h.power} W</td>
+      <td><button class="btn btn-sm" ${canBuy ? '' : 'disabled'} onclick="buyHardware('${h.id}')">Buy</button></td>`;
+    shop.appendChild(tr);
+  }
+}
+
+function renderPools() {
+  const tbody = document.getElementById('pool-table');
+  tbody.innerHTML = '';
+  for (const [id, p] of Object.entries(POOLS)) {
+    const playerH = getPlayerHashrate();
+    const inThis = G.miningMode === 'pool-' + id;
+    const total = p.baseHash + (inThis ? playerH : 0);
+    const share = inThis ? (playerH / total * 100).toFixed(1) + '%' : '—';
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td style="color:${p.color}">${p.name}</td><td>${fmt(p.baseHash,0)} MH/s</td><td>${p.maxMiners}</td><td>${share}</td>`;
+    tbody.appendChild(tr);
+  }
+}
+
+function renderUpgrades() {
+  const list = document.getElementById('upgrade-list');
+  list.innerHTML = '';
+  for (const u of UPGRADE_DEFS) {
+    const unlocked = !!G.unlocked[u.id];
+    const div = document.createElement('div');
+    div.className = 'upgrade-card' + (unlocked ? ' unlocked' : '');
+    div.innerHTML = `
+      <h4>${u.name} ${unlocked ? '✓' : ''}</h4>
+      <div class="sub">${u.desc}</div>
+      <div class="cost">Tier ${'I'.repeat(u.tier)} · ${u.cost} Key${u.cost > 1 ? 's' : ''}</div>
+      ${unlocked ? '<span class="badge badge-green">Unlocked</span>' :
+        `<button class="btn btn-sm" style="margin-top:8px" ${G.keys >= u.cost ? '' : 'disabled'} onclick="unlockUpgrade('${u.id}')">Unlock</button>`}
+    `;
+    list.appendChild(div);
+  }
+}
+
+function renderNews() {
+  const list = document.getElementById('news-list');
+  list.innerHTML = '';
+  for (const n of G.news.slice(0, 40)) {
+    const div = document.createElement('div');
+    div.className = 'news-item';
+    const ago = Math.floor((Date.now() - n.time) / 1000);
+    let tstr = ago < 60 ? ago + 's ago' : ago < 3600 ? Math.floor(ago/60) + 'm ago' : Math.floor(ago/3600) + 'h ago';
+    div.innerHTML = `<div>${n.text}</div><div class="time">${tstr}</div>`;
+    list.appendChild(div);
+  }
+  if (!G.news.length) list.innerHTML = '<div class="sub">No news yet...</div>';
+}
+
+function renderAll() {
+  renderHardware();
+  renderPools();
+  renderUpgrades();
+  renderNews();
+  updateUI();
+}
+
+// ===================== ACTIONS =====================
+function buyHardware(id) {
+  const h = HARDWARE.find(x => x.id === id);
+  if (!h) return;
+  const stats = getHardwareStats();
+  const cap = getCapacity();
+  if (stats.count >= cap) {
+    toast('Hardware capacity full. Upgrade capacity!', 'danger');
+    return;
+  }
+  if (G.cash < h.price) {
+    toast('Not enough cash', 'danger');
+    return;
+  }
+  G.cash -= h.price;
+  G.hardware[id] = (G.hardware[id] || 0) + 1;
+  toast(`Bought ${h.name}`, 'success');
+  saveGame();
+  renderHardware();
+  updateUI();
+}
+
+function setMiningMode() {
+  const mode = document.getElementById('mining-mode').value;
+  G.miningMode = mode;
+  toast('Mining mode set to ' + mode, 'success');
+  saveGame();
+  updateUI();
+  renderPools();
+}
+
+function doTrade() {
+  const action = document.getElementById('trade-action').value;
+  const amt = parseFloat(document.getElementById('trade-amount').value) || 0;
+  if (amt <= 0) return;
+  const isBuy = action === 'buy';
+  const res = applyAMMTrade(amt, isBuy);
+  if (!res) {
+    toast(isBuy ? 'Not enough cash or liquidity' : 'Not enough HSC', 'danger');
+    return;
+  }
+  if (isBuy) {
+    toast(`Bought ${fmtHSC(res.received)} HSC for ${fmtMoney(res.paid)}`, 'success');
+    addNews(`🛒 You bought ${fmtHSC(res.received)} HSC`);
+    G.confidence = clamp(G.confidence + 0.8, 0, 100);
+  } else {
+    toast(`Sold ${fmtHSC(res.paid)} HSC for ${fmtMoney(res.received)}`, 'success');
+    addNews(`💸 You sold ${fmtHSC(res.paid)} HSC`);
+    G.confidence = clamp(G.confidence - 0.6, 0, 100);
+  }
+  saveGame();
+  updateUI();
+}
+
+function quickTrade(action, pct) {
+  if (action === 'buy') {
+    const price = getPrice();
+    const budget = G.cash * pct;
+    const fee = getTradeFee();
+    const estHSC = (budget / (price * (1 + fee))) * 0.98;
+    if (estHSC < 1) { toast('Not enough cash', 'danger'); return; }
+    document.getElementById('trade-action').value = 'buy';
+    document.getElementById('trade-amount').value = Math.floor(estHSC);
+  } else {
+    const amt = Math.floor(G.hsc * pct);
+    if (amt < 1) { toast('No HSC to sell', 'danger'); return; }
+    document.getElementById('trade-action').value = 'sell';
+    document.getElementById('trade-amount').value = amt;
+  }
+  doTrade();
+}
+
+// ===================== GAME LOOP =====================
+let lastBlockTime = Date.now();
+let lastRetail = Date.now();
+let lastMiner = Date.now();
+let lastWhale = Date.now();
+let lastUI = Date.now();
+let lastSaveAuto = Date.now();
+
+function gameLoop() {
+  if (!G || G.gameOver) return;
+  const now = Date.now();
+
+  // Block tick every 10s
+  if (now - lastBlockTime >= BLOCK_TIME) {
+    processMiningTick(false);
+    lastBlockTime = now;
+    G.lastTick = now;
+  }
+
+  // Retail trades ~ every 1s
+  if (now - lastRetail >= 1000) {
+    const n = 1 + Math.floor(Math.random() * 5);
+    for (let i = 0; i < n; i++) npcTrade();
+    lastRetail = now;
+  }
+
+  // Miner sells every 3-5s
+  if (now - lastMiner >= rand(3000, 5000)) {
+    minerSell();
+    lastMiner = now;
+  }
+
+  // Whale every 60-180s
+  if (now - lastWhale >= rand(60000, 180000)) {
+    whaleTrade();
+    lastWhale = now;
+  }
+
+  // Very mild mean-reversion (does not kill bull/bear trends quickly)
+  if (Math.random() < 0.015) {
+    G.confidence += (50 - G.confidence) * 0.004;
+  }
+
+
+  // Volume reset
+  if (now > G.volumeResetAt) {
+    G.volume24h = 0;
+    G.volumeResetAt = now + 86400000;
+  }
+
+  // UI update ~ 2x / sec
+  if (now - lastUI >= 500) {
+    updateUI();
+    lastUI = now;
+  }
+
+  // Auto save every 15s
+  if (now - lastSaveAuto >= 15000) {
+    saveGame();
+    lastSaveAuto = now;
+  }
+
+  // Progress bar visual
+  const prog = ((now - lastBlockTime) / BLOCK_TIME) * 100;
+  const bar = document.getElementById('dash-progress');
+  if (bar) bar.style.width = Math.min(100, prog) + '%';
+}
+
+// ===================== INIT =====================
+function init() {
+  const loaded = loadGame();
+  if (!loaded) {
+    addNews('Welcome to HASHCOIN. You start with $2000 and 1 Metal Miner.');
+    addNews('Mine, trade, expand. The max supply is 21 billion HSC.');
+  } else {
+    processOffline();
+    addNews('Welcome back, miner.');
+  }
+
+  // Nav
+  document.querySelectorAll('#main-nav button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#main-nav button').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('panel-' + btn.dataset.panel).classList.add('active');
+      if (btn.dataset.panel === 'news') renderNews();
+      if (btn.dataset.panel === 'hardware') renderHardware();
+      if (btn.dataset.panel === 'upgrades') renderUpgrades();
+      if (btn.dataset.panel === 'market') {
+        setTimeout(() => { drawCandles(); updateLineChart(); }, 50);
+      }
+    });
+  });
+
+
+  document.getElementById('btn-start-mining').addEventListener('click', setMiningMode);
+  document.getElementById('btn-trade').addEventListener('click', doTrade);
+  document.getElementById('trade-action').addEventListener('change', updateTradePreview);
+  document.getElementById('trade-amount').addEventListener('input', updateTradePreview);
+
+  document.getElementById('spec-mining').addEventListener('click', () => chooseSpec('mining'));
+  document.getElementById('spec-trading').addEventListener('click', () => chooseSpec('trading'));
+  document.getElementById('spec-pool').addEventListener('click', () => chooseSpec('pool'));
+
+  // Timeframe buttons
+  document.querySelectorAll('#tf-buttons button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#tf-buttons button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentTF = btn.dataset.tf;
+      if (lineChartInstance) {
+        lineChartInstance.destroy();
+        lineChartInstance = null;
+      }
+      updateLineChart();
+    });
+  });
+
+  // Set select to current mode
+  document.getElementById('mining-mode').value = G.miningMode;
+
+  // Ensure arrays exist after load
+  if (!G.priceTicks) G.priceTicks = [];
+  if (!G.candles) G.candles = [];
+  recordPrice(); // seed current price
+
+  renderAll();
+  setInterval(gameLoop, 200);
+  // Initial news if empty
+  if (G.news.length < 3) {
+    addNews('Market opens with 0 HSC liquidity.');
+    addNews('Network hashrate is high. Solo mining will be challenging early on.');
+  }
+}
+
+
+// Expose for onclick
+window.buyHardware = buyHardware;
+window.unlockUpgrade = unlockUpgrade;
+window.quickTrade = quickTrade;
+window.resetGame = resetGame;
+
+init();
+</script>
+</body>
+</html>
