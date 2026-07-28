@@ -1852,7 +1852,7 @@ function gameLoop() {
   }
 
   // Progress bar visual
-  const prog = ((now - lastBlockTime) / BLOCK_TIME) * 100;
+  const prog = ((now - lastBlockTime) / BLOCK_TIME) * 1000;
   const bar = document.getElementById('dash-progress');
   if (bar) bar.style.width = Math.min(100, prog) + '%';
 }
