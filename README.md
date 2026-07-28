@@ -1,0 +1,2 @@
+# Hashcoin
+simulasi mining hashcoin
