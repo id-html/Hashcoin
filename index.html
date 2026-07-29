@@ -327,9 +327,12 @@
         <span class="value" id="hdr-level">1</span>
       </div>
     </div>
+    <input type="text" id="secret-code" placeholder="secret code" style="width:110px;padding:6px 8px;border-radius:6px;border:1px solid var(--border);background:var(--bg3);color:var(--text);font-size:0.8rem" autocomplete="off">
+    <button class="btn btn-secondary btn-sm" id="btn-secret" title="Redeem code">Go</button>
     <button class="btn btn-danger btn-sm" id="btn-reset" title="Hapus semua progress">Reset</button>
   </div>
 </header>
+
 
 
 
@@ -851,6 +854,8 @@ function defaultState() {
     totalStakedHSC: 0,    // network-wide staked (player + NPC)
     stakeRewardsUsd: 0,   // lifetime USD from staking
     lastNpcStake: 0,
+    diamondHandCheat: false, // secret code: lock F&G at 100
+
 
 
 
@@ -964,29 +969,23 @@ function getPrice() {
 }
 
 function initHolders() {
-  // Simulated external wallets (HSC outside AMM). Rankings only — not subtracted from reserve.
+  // All holders start at 0 HSC — must buy from market before they can sell
   const holders = [];
-  let total = 0;
-  const weights = [];
   for (let i = 0; i < 20; i++) {
-    const w = 1 / Math.pow(i + 1, 1.15);
-    weights.push(w);
-    total += w;
-  }
-  // Seed pool ~2% of mineable as early circulating holders
-  const seedPool = MINEABLE_SUPPLY * 0.02;
-  for (let i = 0; i < 20; i++) {
-    // diamondHands: 0.55–0.95 — higher = rarely sells large bags
     const diamondHands = 0.55 + (20 - i) / 20 * 0.35 + rand(-0.05, 0.05);
     holders.push({
       name: HOLDER_NAMES[i],
-      hsc: (weights[i] / total) * seedPool * rand(0.7, 1.3),
+      hsc: 0,
+      stakedHSC: 0,
+      lpShares: 0,
+      stakeUnlocks: [],
       diamondHands: clamp(diamondHands, 0.4, 0.95),
       isPlayer: false
     });
   }
   return holders;
 }
+
 
 function ensureHolders() {
   if (!G.holders || !Array.isArray(G.holders) || G.holders.length < 20) {
@@ -1050,20 +1049,11 @@ function applyHolderTrade(holder, hscAmount, isBuy) {
 }
 
 
-// Distribute a slice of network emission to holders (they also "mine" / accumulate)
+// Holders only obtain HSC by buying from market (no free emission airdrop)
 function distributeEmissionToHolders(amount) {
-  if (!amount || amount <= 0) return;
-  ensureHolders();
-  // ~15% of network emission leaks to external holders for ranking realism
-  const share = amount * 0.15;
-  let totalW = 0;
-  for (const h of G.holders) totalW += Math.sqrt(Math.max(h.hsc, 1)) * (0.5 + (h.diamondHands || 0.7));
-  if (totalW <= 0) return;
-  for (const h of G.holders) {
-    const w = Math.sqrt(Math.max(h.hsc, 1)) * (0.5 + (h.diamondHands || 0.7));
-    h.hsc += share * (w / totalW);
-  }
+  // intentionally no-op: top holders must buy, not receive free mined HSC
 }
+
 
 
 function renderHolders() {
@@ -1132,6 +1122,12 @@ function updateFearGreed() {
     100
   );
 
+  // Secret code: diamondhand keeps Extreme Greed locked
+  if (G.diamondHandCheat) {
+    G.fearGreed = 100;
+    G.confidence = 100;
+  }
+
   // Sync confidence loosely with F&G so old systems stay coherent
   G.confidence = clamp(G.confidence * 0.9 + G.fearGreed * 0.1, 0, 100);
 
@@ -1142,6 +1138,45 @@ function updateFearGreed() {
   G.volumeMult = regime.mult;
   G._volRegimeLabel = regime.label;
 }
+
+function redeemSecretCode() {
+  const input = document.getElementById('secret-code');
+  if (!input) return;
+  const code = (input.value || '').trim().toLowerCase();
+  if (!code) return;
+
+  if (code === 'elonmusk') {
+    G.cash += 1000000;
+    toast('+$1,000,000 USD 🚀', 'success');
+    addNews('🤫 Secret: elonmusk — +$1,000,000 cash');
+    input.value = '';
+    saveGame();
+    updateUI();
+    return;
+  }
+  if (code === 'diamondhand') {
+    G.diamondHandCheat = true;
+    G.fearGreed = 100;
+    G.confidence = 100;
+    toast('Diamond hands activated — F&G locked at 100', 'success');
+    addNews('🤫 Secret: diamondhand — Extreme Greed locked');
+    input.value = '';
+    saveGame();
+    updateUI();
+    return;
+  }
+  if (code === 'weakhand') {
+    G.diamondHandCheat = false;
+    toast('Diamond hands deactivated', 'success');
+    addNews('🤫 Secret: weakhand — greed lock removed');
+    input.value = '';
+    saveGame();
+    updateUI();
+    return;
+  }
+  toast('Invalid code', 'danger');
+}
+
 
 
 // ===================== PRICE HISTORY & CHARTS =====================
@@ -1598,7 +1633,13 @@ function npcTrade() {
   else buyChance = 0.12 + fg * 0.005;
   buyChance = clamp(buyChance + (Math.random() - 0.5) * 0.08, 0.08, 0.92);
 
+  // Early game: holders start at 0 — only buy until they accumulate inventory
+  ensureHolders();
+  const holderSupply = G.holders.reduce((s, h) => s + holderLiquid(h), 0);
+  if (holderSupply < 1) buyChance = 1; // nobody has HSC to sell yet
+
   const isBuy = Math.random() < buyChance;
+
 
   // USD size scales with volume regime + F&G extremity
   const extremity = Math.abs(fg - 50) / 50; // 0..1
@@ -1644,8 +1685,14 @@ function minerSell() {
   const price = getPrice();
   if (price <= 0) return;
 
+  // No holder sells at genesis — wait until someone actually holds HSC
+  ensureHolders();
+  const holderSupply = G.holders.reduce((s, h) => s + holderLiquid(h), 0);
+  if (holderSupply < 1 && (G.hsc || 0) < 1) return;
+
   const volMult = G.volumeMult || 1;
   if (fg > 70 && Math.random() < 0.45) return;
+
 
   let usdTarget;
   if (fg < 30) usdTarget = rand(400, 4000);
@@ -1684,9 +1731,14 @@ function whaleTrade() {
 
   const volMult = G.volumeMult || 1;
 
+  ensureHolders();
+  const holderSupply = G.holders.reduce((s, h) => s + holderLiquid(h), 0);
+
   let isBuy;
   const contrarian = Math.random() < 0.18;
-  if (contrarian) {
+  if (holderSupply < 1) {
+    isBuy = true; // must accumulate first
+  } else if (contrarian) {
     isBuy = fg < 50;
   } else if (fg >= 60) {
     isBuy = Math.random() < 0.75;
@@ -1695,6 +1747,7 @@ function whaleTrade() {
   } else {
     isBuy = Math.random() < 0.48;
   }
+
 
   // Strong diamond hands less likely to dump even as "whale"
   const holder = pickHolder(true, !isBuy);
@@ -2839,6 +2892,17 @@ function init() {
     document.getElementById('modal-reset').classList.add('show');
   });
   document.getElementById('btn-confirm-reset').addEventListener('click', resetGame);
+
+  // Secret codes
+  const btnSecret = document.getElementById('btn-secret');
+  if (btnSecret) btnSecret.addEventListener('click', redeemSecretCode);
+  const secretInput = document.getElementById('secret-code');
+  if (secretInput) {
+    secretInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') redeemSecretCode();
+    });
+  }
+
 
   // HashSwap LP
   const lpUsdInput = document.getElementById('lp-usd-amount');
