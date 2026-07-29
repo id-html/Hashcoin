@@ -369,7 +369,7 @@
         </div>
         <div class="row">
           <span>Liquidity (HSC)</span>
-          <span id="dash-liq-hsc">1</span>
+          <span id="dash-liq-hsc">1.05B</span>
         </div>
       </div>
       <div class="card">
@@ -502,8 +502,8 @@
       </div>
       <div class="card">
         <h3>Liquidity Pool (AMM)</h3>
-        <div class="row"><span>HSC Reserve</span><span id="amm-hsc">1</span></div>
-        <div class="row"><span>USD Reserve</span><span id="amm-usd">$10,000</span></div>
+        <div class="row"><span>HSC Reserve (5%)</span><span id="amm-hsc">1.05B</span></div>
+        <div class="row"><span>USD Reserve</span><span id="amm-usd">$200,000</span></div>
         <div class="row"><span>k (constant)</span><span id="amm-k">—</span></div>
         <div class="row"><span>Current Price</span><span id="amm-price">$0.001</span></div>
         <div class="row"><span>Fear & Greed</span><span id="amm-fg">50</span></div>
@@ -633,11 +633,21 @@
 
   <!-- NEWS -->
   <div class="panel" id="panel-news">
-    <div class="card">
-      <h3>News Feed</h3>
-      <div class="news-feed" id="news-list"></div>
+    <div class="grid">
+      <div class="card" style="grid-column: 1 / -1">
+        <h3>🏆 Top 20 HSC Holders</h3>
+        <table>
+          <thead><tr><th>#</th><th>Wallet</th><th>HSC</th><th>Value (USD)</th><th>% Supply</th></tr></thead>
+          <tbody id="holders-table"></tbody>
+        </table>
+      </div>
+      <div class="card" style="grid-column: 1 / -1">
+        <h3>News Feed</h3>
+        <div class="news-feed" id="news-list"></div>
+      </div>
     </div>
   </div>
+
 </main>
 
 <footer>
@@ -681,6 +691,10 @@
 
 // ===================== CONSTANTS =====================
 const MAX_SUPPLY = 21000000000;
+const GENESIS_RESERVE_PCT = 0.05; // 5% in liquidity reserve
+const GENESIS_HSC = MAX_SUPPLY * GENESIS_RESERVE_PCT; // 1,050,000,000
+const MINEABLE_SUPPLY = MAX_SUPPLY * (1 - GENESIS_RESERVE_PCT); // 95%
+const GENESIS_USD = 200000;
 const BLOCK_TIME = 10000; // ms
 const HALVING_INTERVAL = 100000;
 const INITIAL_REWARD = 105000;
@@ -690,6 +704,14 @@ const XP_PER_LEVEL = 2000;
 const ELEC_RATE = 0.10; // $/kWh
 const TRADE_FEE = 0.05;
 const OFFLINE_ELEC_MULT = 0.10;
+
+const HOLDER_NAMES = [
+  'SatoshiVault', 'HashWhale_01', 'BlockBaron', 'CryptoNest', 'MineLord',
+  'TokenTitan', 'ChainGhost', 'GoldNonce', 'BitOracle', 'ForgeKing',
+  'AlphaDrift', 'SilentPool', 'NovaMiner', 'EchoLedger', 'PrimeHash',
+  'VoidReserve', 'IronBlock', 'QuantumBag', 'LegacyNode', 'ApexYield'
+];
+
 
 const HARDWARE = [
   { id: 'metal',   name: 'Metal Miner',   price: 200,  hashrate: 20,    power: 100 },
@@ -757,10 +779,12 @@ function defaultState() {
     totalCostBasis: 0,
     // Blockchain
     totalBlocks: 0,
-    networkMined: 0, // total HSC ever mined by network
-    // Market
-    reserveHSC: 1,
-    reserveUSD: 10000,
+    networkMined: GENESIS_HSC, // 5% genesis already allocated to reserve
+    // Market — 5% supply in HSC reserve, $200k USD
+    reserveHSC: GENESIS_HSC,
+    reserveUSD: GENESIS_USD,
+    holders: null, // filled on init
+
     confidence: 50,
     fearGreed: 50,
     prevPrice: 0,
@@ -884,7 +908,92 @@ function getPrice() {
   return base * fgMult;
 }
 
+function initHolders() {
+  // Simulated external wallets (HSC outside AMM). Rankings only — not subtracted from reserve.
+  const holders = [];
+  // Zipf-like distribution of early holdings
+  let total = 0;
+  const weights = [];
+  for (let i = 0; i < 20; i++) {
+    const w = 1 / Math.pow(i + 1, 1.15);
+    weights.push(w);
+    total += w;
+  }
+  // Seed pool ~2% of mineable as "early holder" circulating for ranking flavor
+  const seedPool = MINEABLE_SUPPLY * 0.02;
+  for (let i = 0; i < 20; i++) {
+    holders.push({
+      name: HOLDER_NAMES[i],
+      hsc: (weights[i] / total) * seedPool * rand(0.7, 1.3),
+      isPlayer: false
+    });
+  }
+  return holders;
+}
+
+function ensureHolders() {
+  if (!G.holders || !Array.isArray(G.holders) || G.holders.length < 20) {
+    G.holders = initHolders();
+  }
+}
+
+function getTopHolders() {
+  ensureHolders();
+  const list = G.holders.map(h => ({ ...h }));
+  // Inject player
+  list.push({ name: 'You', hsc: G.hsc || 0, isPlayer: true });
+  list.sort((a, b) => b.hsc - a.hsc);
+  return list.slice(0, 20);
+}
+
+function pickHolder(preferWhale = false) {
+  ensureHolders();
+  if (preferWhale) {
+    // Bias toward top holders
+    const sorted = [...G.holders].sort((a, b) => b.hsc - a.hsc);
+    const top = sorted.slice(0, 8);
+    return pick(top);
+  }
+  // Weighted by holdings
+  let sum = 0;
+  for (const h of G.holders) sum += Math.sqrt(Math.max(h.hsc, 1));
+  let r = Math.random() * sum;
+  for (const h of G.holders) {
+    r -= Math.sqrt(Math.max(h.hsc, 1));
+    if (r <= 0) return h;
+  }
+  return G.holders[0];
+}
+
+function applyHolderTrade(holder, hscAmount, isBuy) {
+  if (!holder) return;
+  if (isBuy) holder.hsc += hscAmount;
+  else holder.hsc = Math.max(0, holder.hsc - hscAmount);
+}
+
+function renderHolders() {
+  const tbody = document.getElementById('holders-table');
+  if (!tbody) return;
+  const price = getPrice();
+  const top = getTopHolders();
+  tbody.innerHTML = '';
+  top.forEach((h, i) => {
+    const val = h.hsc * price;
+    const pct = (h.hsc / MAX_SUPPLY) * 100;
+    const tr = document.createElement('tr');
+    const nameStyle = h.isPlayer ? 'color:var(--accent);font-weight:600' : '';
+    tr.innerHTML = `
+      <td>${i + 1}</td>
+      <td style="${nameStyle}">${h.name}${h.isPlayer ? ' ★' : ''}</td>
+      <td>${fmtHSC(h.hsc)}</td>
+      <td>${fmtMoney(val)}</td>
+      <td>${pct.toFixed(4)}%</td>`;
+    tbody.appendChild(tr);
+  });
+}
+
 function getFearGreedLabel(fg) {
+
   if (fg >= 80) return 'Extreme Greed';
   if (fg >= 60) return 'Greed';
   if (fg >= 45) return 'Neutral';
@@ -1386,9 +1495,19 @@ function npcTrade() {
 
   const size = usdBase / price;
   if (size < 1e-8) return;
+  const holder = pickHolder(false);
+  const usdVal = size * price;
   simulateNPCTrade(size, isBuy, 'retail');
+  applyHolderTrade(holder, size, isBuy);
 
-  // Small F&G feedback
+  // Top holders (rank 1-10) get named in news sometimes
+  const top = getTopHolders();
+  const rank = top.findIndex(t => t.name === holder.name) + 1;
+  if (rank > 0 && rank <= 10 && Math.random() < 0.35) {
+    if (isBuy) addNews(`🛒 #${rank} ${holder.name} bought ${fmtHSC(size)} HSC (≈ ${fmtMoney(usdVal)})`);
+    else addNews(`📉 #${rank} ${holder.name} sold ${fmtHSC(size)} HSC (≈ ${fmtMoney(usdVal)})`);
+  }
+
   if (isBuy) G.fearGreed = clamp(G.fearGreed + rand(0.05, 0.35), 0, 100);
   else G.fearGreed = clamp(G.fearGreed - rand(0.05, 0.4), 0, 100);
 }
@@ -1399,19 +1518,24 @@ function minerSell() {
   if (price <= 0) return;
 
   const volMult = G.volumeMult || 1;
-  // Miners sell more in fear, less in greed — but always some sell pressure
-  if (fg > 70 && Math.random() < 0.45) return; // often skip in extreme greed
+  if (fg > 70 && Math.random() < 0.45) return;
 
   let usdTarget;
-  if (fg < 30) usdTarget = rand(400, 4000);      // panic
+  if (fg < 30) usdTarget = rand(400, 4000);
   else if (fg < 45) usdTarget = rand(200, 1800);
-  else if (fg > 65) usdTarget = rand(40, 350);   // light
+  else if (fg > 65) usdTarget = rand(40, 350);
   else usdTarget = rand(120, 900);
 
   usdTarget *= volMult;
   const size = usdTarget / price;
   if (size < 1e-8) return;
+  const holder = pickHolder(false);
+  const usdVal = size * price;
   simulateNPCTrade(size, false, 'miner');
+  applyHolderTrade(holder, size, false);
+  if (Math.random() < 0.2) {
+    addNews(`⛏️ Miner ${holder.name} sold ${fmtHSC(size)} HSC (≈ ${fmtMoney(usdVal)})`);
+  }
   G.fearGreed = clamp(G.fearGreed - rand(0.15, 0.6), 0, 100);
 }
 
@@ -1422,11 +1546,10 @@ function whaleTrade() {
 
   const volMult = G.volumeMult || 1;
 
-  // Whales amplify the trend but can also fade extremes (contrarian 20%)
   let isBuy;
   const contrarian = Math.random() < 0.18;
   if (contrarian) {
-    isBuy = fg < 50; // buy fear, sell greed
+    isBuy = fg < 50;
   } else if (fg >= 60) {
     isBuy = Math.random() < 0.75;
   } else if (fg <= 40) {
@@ -1442,18 +1565,26 @@ function whaleTrade() {
 
   const size = usdTarget / price;
   if (size < 1e-8) return;
+  const holder = pickHolder(true); // prefer top holders for whale
+  const usdVal = size * price;
   simulateNPCTrade(size, isBuy, 'whale');
+  applyHolderTrade(holder, size, isBuy);
+
+  const top = getTopHolders();
+  const rank = top.findIndex(t => t.name === holder.name) + 1;
+  const rankStr = rank > 0 ? `#${rank} ` : '';
 
   if (isBuy) {
     G.fearGreed = clamp(G.fearGreed + rand(2, 8), 0, 100);
     G.confidence = clamp(G.confidence + rand(1, 5), 0, 100);
-    addNews(`🐋 Whale bought ${fmtHSC(size)} HSC · F&G ${G.fearGreed.toFixed(0)}`);
+    addNews(`🐋 ${rankStr}${holder.name} bought ${fmtHSC(size)} HSC (≈ ${fmtMoney(usdVal)}) · F&G ${G.fearGreed.toFixed(0)}`);
   } else {
     G.fearGreed = clamp(G.fearGreed - rand(3, 10), 0, 100);
     G.confidence = clamp(G.confidence - rand(2, 6), 0, 100);
-    addNews(`🐋 Whale dumped ${fmtHSC(size)} HSC · F&G ${G.fearGreed.toFixed(0)}`);
+    addNews(`🐋 ${rankStr}${holder.name} dumped ${fmtHSC(size)} HSC (≈ ${fmtMoney(usdVal)}) · F&G ${G.fearGreed.toFixed(0)}`);
   }
 }
+
 
 
 
@@ -1723,7 +1854,9 @@ function resetGame() {
     b.classList.toggle('active', b.dataset.tf === '1m');
   });
   addNews('New game started. Welcome, miner.');
-  addNews('Market opens with 1 HSC + $10,000 liquidity (price ≈ $10,000).');
+  G.holders = initHolders();
+  addNews('Genesis: 5% supply (1.05B HSC) in HashSwap reserve + $200,000 USD.');
+  addNews('95% supply (19.95B HSC) is mineable. Max supply 21B HSC.');
   saveGame();
   recordPrice();
   updateUI();
@@ -1948,7 +2081,13 @@ function updateUI() {
   // Charts (throttled lightly by caller)
   drawCandles();
   updateLineChart();
+
+  // Refresh holders if panel is open
+  if (document.getElementById('panel-news')?.classList.contains('active')) {
+    renderHolders();
+  }
 }
+
 
 function updateTradePreview() {
   const action = document.getElementById('trade-action').value;
@@ -2096,15 +2235,16 @@ function doTrade() {
   }
   if (isBuy) {
     toast(`Bought ${fmtHSC(res.received)} HSC for ${fmtMoney(res.paid)}`, 'success');
-    addNews(`🛒 You bought ${fmtHSC(res.received)} HSC`);
+    addNews(`🛒 You bought ${fmtHSC(res.received)} HSC (≈ ${fmtMoney(res.paid)})`);
     G.confidence = clamp(G.confidence + 0.8, 0, 100);
     G.fearGreed = clamp((G.fearGreed || 50) + rand(0.5, 2.5), 0, 100);
   } else {
     toast(`Sold ${fmtHSC(res.paid)} HSC for ${fmtMoney(res.received)}`, 'success');
-    addNews(`💸 You sold ${fmtHSC(res.paid)} HSC`);
+    addNews(`💸 You sold ${fmtHSC(res.paid)} HSC (≈ ${fmtMoney(res.received)})`);
     G.confidence = clamp(G.confidence - 0.6, 0, 100);
     G.fearGreed = clamp((G.fearGreed || 50) - rand(0.5, 2.8), 0, 100);
   }
+
 
   saveGame();
   updateUI();
@@ -2218,7 +2358,7 @@ function init() {
       document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
       btn.classList.add('active');
       document.getElementById('panel-' + btn.dataset.panel).classList.add('active');
-      if (btn.dataset.panel === 'news') renderNews();
+      if (btn.dataset.panel === 'news') { renderNews(); renderHolders(); }
       if (btn.dataset.panel === 'hardware') renderHardware();
       if (btn.dataset.panel === 'upgrades') renderUpgrades();
       if (btn.dataset.panel === 'market') {
@@ -2275,16 +2415,25 @@ function init() {
   // Ensure arrays exist after load
   if (!G.priceTicks) G.priceTicks = [];
   if (!G.candles) G.candles = [];
+  ensureHolders();
+  // Migrate old saves to new supply model if still on tiny reserve
+  if (G.reserveHSC < 1000 && G.networkMined < GENESIS_HSC) {
+    G.reserveHSC = GENESIS_HSC;
+    G.reserveUSD = GENESIS_USD;
+    G.networkMined = Math.max(G.networkMined, GENESIS_HSC);
+  }
   recordPrice(); // seed current price
 
   renderAll();
   setInterval(gameLoop, 200);
   // Initial news if empty
   if (G.news.length < 3) {
-    addNews('Market opens with 1 HSC + $10,000 liquidity (price ≈ $10,000).');
+    addNews('Genesis: 5% supply (1.05B HSC) in HashSwap reserve + $200,000 USD.');
+    addNews('95% supply (19.95B HSC) is mineable. Max supply 21B HSC.');
     addNews('Network hashrate is high. Solo mining will be challenging early on.');
   }
 }
+
 
 
 // Expose for onclick
