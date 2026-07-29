@@ -308,25 +308,30 @@
 <body>
 <header>
   <div class="logo">HASHCOIN <span>HSC</span></div>
-  <div class="header-stats">
-    <div class="stat">
-      <span class="label">Cash</span>
-      <span class="value" id="hdr-cash">$0</span>
+  <div style="display:flex;align-items:center;gap:14px">
+    <div class="header-stats">
+      <div class="stat">
+        <span class="label">Cash</span>
+        <span class="value" id="hdr-cash">$0</span>
+      </div>
+      <div class="stat">
+        <span class="label">HSC</span>
+        <span class="value" id="hdr-hsc">0</span>
+      </div>
+      <div class="stat">
+        <span class="label">Price</span>
+        <span class="value" id="hdr-price">$0.001</span>
+      </div>
+      <div class="stat">
+        <span class="label">Level</span>
+        <span class="value" id="hdr-level">1</span>
+      </div>
     </div>
-    <div class="stat">
-      <span class="label">HSC</span>
-      <span class="value" id="hdr-hsc">0</span>
-    </div>
-    <div class="stat">
-      <span class="label">Price</span>
-      <span class="value" id="hdr-price">$0.001</span>
-    </div>
-    <div class="stat">
-      <span class="label">Level</span>
-      <span class="value" id="hdr-level">1</span>
-    </div>
+    <button class="btn btn-danger btn-sm" id="btn-reset" title="Hapus semua progress">Reset</button>
   </div>
 </header>
+
+
 
 <nav id="main-nav">
   <button class="active" data-panel="dashboard">Dashboard</button>
@@ -356,14 +361,15 @@
       <div class="card">
         <h3>📈 Market</h3>
         <div class="big-number" id="dash-price">$0.001000</div>
-        <div class="sub">Confidence: <span id="dash-confidence">0</span>/100 · <span id="dash-sentiment">Neutral</span></div>
+        <div class="sub">Fear & Greed: <span id="dash-fg">50</span>/100 · <span id="dash-sentiment">Neutral</span></div>
+        <div class="progress-bar" style="margin-top:6px"><div class="fill" id="dash-fg-bar" style="width:50%;background:linear-gradient(90deg,#f85149,#d29922,#3fb950)"></div></div>
         <div class="row" style="margin-top:12px">
           <span>24h Volume</span>
           <span id="dash-volume">0 HSC</span>
         </div>
         <div class="row">
           <span>Liquidity (HSC)</span>
-          <span id="dash-liq-hsc">0</span>
+          <span id="dash-liq-hsc">1</span>
         </div>
       </div>
       <div class="card">
@@ -496,12 +502,14 @@
       </div>
       <div class="card">
         <h3>Liquidity Pool (AMM)</h3>
-        <div class="row"><span>HSC Reserve</span><span id="amm-hsc">0</span></div>
-        <div class="row"><span>USD Reserve</span><span id="amm-usd">$0</span></div>
+        <div class="row"><span>HSC Reserve</span><span id="amm-hsc">1</span></div>
+        <div class="row"><span>USD Reserve</span><span id="amm-usd">$10,000</span></div>
         <div class="row"><span>k (constant)</span><span id="amm-k">—</span></div>
         <div class="row"><span>Current Price</span><span id="amm-price">$0.001</span></div>
-        <div class="row"><span>Market Confidence</span><span id="amm-conf">0</span></div>
+        <div class="row"><span>Fear & Greed</span><span id="amm-fg">50</span></div>
+        <div class="row"><span>Sentiment</span><span id="amm-sentiment">Neutral</span></div>
         <div class="row"><span>Price Multiplier</span><span id="amm-mult">1.00x</span></div>
+        <div class="row"><span>Volume Regime</span><span id="amm-vol-regime">Normal</span></div>
       </div>
       <div class="card">
         <h3>Quick Actions</h3>
@@ -512,11 +520,41 @@
       </div>
     </div>
 
+    <!-- HashSwap LP -->
+    <div class="grid" style="margin-top:16px">
+      <div class="card">
+        <h3>💧 HashSwap — Provide Liquidity</h3>
+        <div class="sub" style="margin-bottom:10px">Deposit HSC + USD sesuai rasio pool. Dapat 5% dari trading fee (dibayar HSC). 1% volume HSC di-burn.</div>
+        <div class="row"><span>Your LP Shares</span><span id="lp-shares">0</span></div>
+        <div class="row"><span>Pool Share</span><span id="lp-pool-share">0%</span></div>
+        <div class="row"><span>Your LP Value</span><span id="lp-value">$0</span></div>
+        <div class="row"><span>LP Rewards Earned</span><span id="lp-rewards">0 HSC</span></div>
+        <div class="form-group" style="margin-top:12px">
+          <label>USD to deposit</label>
+          <input type="number" id="lp-usd-amount" min="1" step="1" value="100">
+        </div>
+        <div class="sub" id="lp-preview">HSC needed: —</div>
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+          <button class="btn btn-sm" id="btn-add-lp">Add Liquidity</button>
+          <button class="btn btn-secondary btn-sm" id="btn-remove-lp">Remove 25% LP</button>
+          <button class="btn btn-secondary btn-sm" id="btn-remove-all-lp">Remove All LP</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>🔥 Burn Statistics</h3>
+        <div class="row"><span>Total HSC Burned</span><span id="burn-total" class="negative">0</span></div>
+        <div class="row"><span>Burn Rate</span><span>1% of trade volume</span></div>
+        <div class="row"><span>LP Fee Share</span><span>5% of trading fees → HSC</span></div>
+        <div class="sub" style="margin-top:10px">Setiap transaksi market membakar 1% HSC. LP provider mendapat bagian fee.</div>
+      </div>
+    </div>
+
     <div class="grid" style="margin-top:16px">
       <div class="card" style="grid-column: 1 / -1">
         <h3>Candlestick Chart · 10s timeframe (last 20 candles)</h3>
         <canvas id="candleCanvas"></canvas>
       </div>
+
       <div class="card" style="grid-column: 1 / -1">
         <h3>Price History</h3>
         <div class="tf-buttons" id="tf-buttons">
@@ -559,15 +597,23 @@
         <div class="row"><span>Total Sold</span><span id="wal-sold">0</span></div>
         <div class="row"><span>Realized P/L</span><span id="wal-realized">$0</span></div>
       </div>
+      <div class="card">
+        <h3>🔥 Wallet Burn</h3>
+        <div class="row"><span>Total HSC Burned</span><span id="wal-burned" class="negative">0</span></div>
+        <div class="row"><span>LP Rewards (HSC)</span><span id="wal-lp-rewards">0</span></div>
+        <div class="row"><span>Your LP Shares</span><span id="wal-lp-shares">0</span></div>
+        <div class="sub" style="margin-top:8px">1% dari setiap volume transaksi HSC di-burn permanen.</div>
+      </div>
     </div>
   </div>
+
 
   <!-- UPGRADES -->
   <div class="panel" id="panel-upgrades">
     <div class="card" style="margin-bottom:16px">
       <h3>Progress</h3>
       <div class="row"><span>Level</span><span id="upg-level">1</span></div>
-      <div class="row"><span>XP</span><span id="upg-xp">0 / 10,000</span></div>
+      <div class="row"><span>XP</span><span id="upg-xp">0 / 2,000</span></div>
       <div class="progress-bar"><div class="fill" id="upg-xp-bar" style="width:0%"></div></div>
       <div class="row" style="margin-top:10px"><span>Upgrade Keys</span><span id="upg-keys">0</span></div>
       <div class="row"><span>Specialization</span><span id="upg-spec">None</span></div>
@@ -595,7 +641,7 @@
 </main>
 
 <footer>
-  HASHCOIN · All progress saved to localStorage · Max Supply 21,000,000,000 HSC
+  HASHCOIN Simulator · All progress saved to localStorage · Max Supply 21,000,000,000 HSC
 </footer>
 
 <div class="toast" id="toast"></div>
@@ -620,7 +666,19 @@
   </div>
 </div>
 
+<div class="modal-overlay" id="modal-reset">
+  <div class="modal">
+    <h2>⚠️ Reset Game?</h2>
+    <p>Semua progress akan dihapus permanen (cash, HSC, hardware, upgrade, history harga). Tidak bisa dibatalkan.</p>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="document.getElementById('modal-reset').classList.remove('show')">Batal</button>
+      <button class="btn btn-danger" id="btn-confirm-reset">Ya, Reset</button>
+    </div>
+  </div>
+</div>
+
 <script>
+
 // ===================== CONSTANTS =====================
 const MAX_SUPPLY = 21000000000;
 const BLOCK_TIME = 10000; // ms
@@ -628,7 +686,7 @@ const HALVING_INTERVAL = 100000;
 const INITIAL_REWARD = 105000;
 const BASE_SOLO_CHANCE = 0.20;
 const LUCK_RANGE = 0.03;
-const XP_PER_LEVEL = 1000;
+const XP_PER_LEVEL = 2000;
 const ELEC_RATE = 0.10; // $/kWh
 const TRADE_FEE = 0.05;
 const OFFLINE_ELEC_MULT = 0.10;
@@ -701,11 +759,22 @@ function defaultState() {
     totalBlocks: 0,
     networkMined: 0, // total HSC ever mined by network
     // Market
-    reserveHSC: 0,
-    reserveUSD: 500000,
-    confidence: 0,
+    reserveHSC: 1,
+    reserveUSD: 10000,
+    confidence: 50,
+    fearGreed: 50,
+    prevPrice: 0,
+    priceMomentum: 0, // recent % change accumulator
     volume24h: 0,
     volumeResetAt: Date.now() + 86400000,
+    volumeMult: 1, // dynamic volume multiplier from F&G
+
+    // HashSwap LP + Burn
+    lpShares: 0,          // player's LP shares
+    totalLpShares: 0,     // total LP shares outstanding
+    totalBurned: 0,       // HSC permanently burned
+    lpRewardsEarned: 0,   // lifetime HSC earned from LP fees
+
     // Price history for charts
     // ticks: every ~10s close price {t, p}
     priceTicks: [],
@@ -807,13 +876,69 @@ function getNetworkHashrate() {
 }
 
 function getPrice() {
-  // Pure AMM price * confidence multiplier
   if (G.reserveHSC <= 0) return 0;
   const base = G.reserveUSD / G.reserveHSC;
-  // Confidence 0-100 → multiplier 0.88 to 1.12
-  const confMult = 0.88 + (G.confidence / 100) * 0.24;
-  return base * confMult;
+  // Fear & Greed 0-100 → multiplier 0.85 to 1.18 (more volatile than old confidence)
+  const fg = G.fearGreed != null ? G.fearGreed : (G.confidence || 50);
+  const fgMult = 0.85 + (fg / 100) * 0.33;
+  return base * fgMult;
 }
+
+function getFearGreedLabel(fg) {
+  if (fg >= 80) return 'Extreme Greed';
+  if (fg >= 60) return 'Greed';
+  if (fg >= 45) return 'Neutral';
+  if (fg >= 25) return 'Fear';
+  return 'Extreme Fear';
+}
+
+function getVolumeRegime(fg) {
+  // Extremes = higher volume & volatility
+  if (fg >= 80 || fg <= 20) return { label: 'Frenzy', mult: rand(1.8, 3.2) };
+  if (fg >= 65 || fg <= 35) return { label: 'Elevated', mult: rand(1.2, 2.0) };
+  if (fg >= 48 && fg <= 52) return { label: 'Quiet', mult: rand(0.3, 0.7) };
+  return { label: 'Normal', mult: rand(0.7, 1.3) };
+}
+
+function updateFearGreed() {
+  if (!G) return;
+  const price = getPrice();
+  if (!G.prevPrice || G.prevPrice <= 0) {
+    G.prevPrice = price;
+    return;
+  }
+
+  // Price momentum (short-term)
+  const change = (price - G.prevPrice) / G.prevPrice;
+  G.priceMomentum = (G.priceMomentum || 0) * 0.85 + change * 15; // smooth
+  G.priceMomentum = clamp(G.priceMomentum, -25, 25);
+
+  // Target F&G from momentum + slight noise + confidence drift
+  let target = 50 + G.priceMomentum * 2.2;
+  target += (Math.random() - 0.5) * 8; // noise
+  // Pull slightly toward confidence
+  target = target * 0.7 + (G.confidence || 50) * 0.3;
+  target = clamp(target, 0, 100);
+
+  // Smooth move toward target (not instant)
+  const speed = 0.08 + Math.abs(change) * 2; // faster when price moves hard
+  G.fearGreed = clamp(
+    (G.fearGreed || 50) * (1 - speed) + target * speed,
+    0,
+    100
+  );
+
+  // Sync confidence loosely with F&G so old systems stay coherent
+  G.confidence = clamp(G.confidence * 0.9 + G.fearGreed * 0.1, 0, 100);
+
+  G.prevPrice = price;
+
+  // Volume regime
+  const regime = getVolumeRegime(G.fearGreed);
+  G.volumeMult = regime.mult;
+  G._volRegimeLabel = regime.label;
+}
+
 
 // ===================== PRICE HISTORY & CHARTS =====================
 const MAX_TICKS = 4000;       // ~11 hours of 10s data
@@ -1129,52 +1254,79 @@ function processMiningTick(isOffline = false) {
 
 
 // ===================== MARKET / AMM =====================
+const BURN_RATE = 0.01;      // 1% of HSC volume burned
+const LP_FEE_SHARE = 0.05;   // 5% of trading fee → LP rewards in HSC
+
+function applyBurnAndLpRewards(hscVolume, feeUsd) {
+  // 1% burn
+  const burned = hscVolume * BURN_RATE;
+  G.totalBurned = (G.totalBurned || 0) + burned;
+
+  // LP reward: 5% of fee value paid in HSC to LP holders
+  if (feeUsd > 0 && G.totalLpShares > 0 && G.lpShares > 0) {
+    const price = getPrice();
+    if (price > 0) {
+      const rewardPoolHsc = (feeUsd * LP_FEE_SHARE) / price;
+      const playerShare = G.lpShares / G.totalLpShares;
+      const playerReward = rewardPoolHsc * playerShare;
+      if (playerReward > 0) {
+        G.hsc += playerReward;
+        G.lpRewardsEarned = (G.lpRewardsEarned || 0) + playerReward;
+      }
+    }
+  }
+}
+
 function applyAMMTrade(hscAmount, isBuy) {
-  // Constant product: x * y = k
-  // Fee goes back into the pool (added to reserves)
   const fee = getTradeFee();
-  let hscIn, usdIn, hscOut, usdOut;
+  if (hscAmount <= 0) return null;
 
   if (isBuy) {
-    // Player buys HSC with USD
-    // How much USD needed for hscAmount (after fee)
-    // Using formula for constant product buy
     const k = G.reserveHSC * G.reserveUSD;
-    const newHSC = G.reserveHSC - hscAmount;
-    if (newHSC <= 0) return null;
+    // Account for burn: player receives hscAmount, but pool loses a bit more conceptually
+    // We burn 1% from the amount leaving the pool
+    const burnAmt = hscAmount * BURN_RATE;
+    const poolOut = hscAmount + burnAmt; // extra taken from pool for burn
+    const newHSC = G.reserveHSC - poolOut;
+    if (newHSC <= 0.0001) return null;
     const newUSD = k / newHSC;
     const usdNeeded = newUSD - G.reserveUSD;
     const feeAmount = usdNeeded * fee;
     const totalUSD = usdNeeded + feeAmount;
     if (G.cash < totalUSD) return null;
-    // Apply
+
     G.cash -= totalUSD;
-    G.hsc += hscAmount;
-    G.reserveHSC -= hscAmount;
-    G.reserveUSD += usdNeeded + feeAmount; // fee stays in pool
-    // Cost basis
+    G.hsc += hscAmount; // player gets full requested amount
+    G.reserveHSC = newHSC;
+    G.reserveUSD += usdNeeded + feeAmount * (1 - LP_FEE_SHARE); // majority of fee stays in pool
+    // remaining fee share is paid as LP reward via applyBurnAndLpRewards
+
     G.totalCostBasis += totalUSD;
     G.totalBought += hscAmount;
     if (G.hsc > 0) G.avgEntry = G.totalCostBasis / G.hsc;
     G.volume24h += hscAmount;
+
+    applyBurnAndLpRewards(hscAmount, feeAmount);
+    // burn already counted; pool already reduced by burnAmt
     recordPrice();
     return { paid: totalUSD, received: hscAmount, fee: feeAmount };
   } else {
-    // Player sells HSC for USD
     if (G.hsc < hscAmount) return null;
+    const burnAmt = hscAmount * BURN_RATE;
+    const toPool = hscAmount - burnAmt; // 99% enters pool, 1% burned
+
     const k = G.reserveHSC * G.reserveUSD;
-    const newHSC = G.reserveHSC + hscAmount;
+    const newHSC = G.reserveHSC + toPool;
     const newUSD = k / newHSC;
     const usdOut = G.reserveUSD - newUSD;
     const feeAmount = usdOut * fee;
     const netUSD = usdOut - feeAmount;
-    // Apply
+
     G.hsc -= hscAmount;
     G.cash += netUSD;
-    G.reserveHSC += hscAmount;
-    G.reserveUSD -= usdOut;
-    G.reserveUSD += feeAmount; // fee back to pool
-    // Realized PnL approx
+    G.reserveHSC = newHSC;
+    G.reserveUSD = newUSD + feeAmount * (1 - LP_FEE_SHARE);
+
     const costOfSold = (G.avgEntry || 0) * hscAmount;
     G.realizedPnL += netUSD - costOfSold;
     G.totalCostBasis = Math.max(0, G.totalCostBasis - costOfSold);
@@ -1186,126 +1338,259 @@ function applyAMMTrade(hscAmount, isBuy) {
       G.avgEntry = G.totalCostBasis / G.hsc;
     }
     G.volume24h += hscAmount;
+
+    applyBurnAndLpRewards(hscAmount, feeAmount);
     recordPrice();
     return { paid: hscAmount, received: netUSD, fee: feeAmount };
   }
 }
 
 
+
 function npcTrade() {
-  // Retail traders — confidence driven
-  // When confidence > 50 → strong buy bias + target avg trade value > $100
-  const conf = G.confidence;
+  // Retail — driven by Fear & Greed + volume regime
+  const fg = G.fearGreed != null ? G.fearGreed : 50;
   const price = getPrice();
   if (price <= 0) return;
 
-  let isBuy;
-  if (conf > 50) {
-    // Bullish: 70-85% chance buy
-    isBuy = Math.random() < (0.55 + (conf - 50) / 100 * 0.4);
-  } else if (conf < 40) {
-    // Bearish: mostly sell
-    isBuy = Math.random() < 0.30;
-  } else {
-    isBuy = Math.random() < 0.50;
-  }
+  // Volume regime: sometimes skip trades when Quiet
+  const volMult = G.volumeMult || 1;
+  if (Math.random() > Math.min(1, 0.35 + volMult * 0.25)) return;
 
-  let size;
-  if (isBuy && conf > 50) {
-    // Target USD value roughly $120 – $800 (avg well above $100)
-    const usdTarget = rand(120, 900);
-    size = Math.floor(usdTarget / price);
-    size = clamp(size, 500, 150000); // safety bounds
-  } else if (isBuy) {
-    const usdTarget = rand(40, 250);
-    size = Math.floor(usdTarget / price);
-    size = clamp(size, 200, 50000);
-  } else {
-    // Sell
-    size = Math.floor(rand(400, 12000));
-  }
+  // Buy probability curves with F&G (challenging / natural)
+  // Extreme Fear → heavy sell, Extreme Greed → heavy buy, mid = mixed battle
+  let buyChance;
+  if (fg >= 75) buyChance = 0.78 + (fg - 75) * 0.006;
+  else if (fg >= 55) buyChance = 0.55 + (fg - 55) * 0.01;
+  else if (fg >= 45) buyChance = 0.42 + (fg - 45) * 0.013;
+  else if (fg >= 25) buyChance = 0.28 + (fg - 25) * 0.007;
+  else buyChance = 0.12 + fg * 0.005;
+  buyChance = clamp(buyChance + (Math.random() - 0.5) * 0.08, 0.08, 0.92);
 
-  if (size < 10) return;
+  const isBuy = Math.random() < buyChance;
+
+  // USD size scales with volume regime + F&G extremity
+  const extremity = Math.abs(fg - 50) / 50; // 0..1
+  let usdBase;
+  if (isBuy) {
+    usdBase = rand(80, 350) + extremity * rand(50, 400);
+    if (fg > 50) usdBase *= 1 + (fg - 50) / 80;
+  } else {
+    usdBase = rand(60, 300) + extremity * rand(80, 500);
+    if (fg < 50) usdBase *= 1 + (50 - fg) / 70;
+  }
+  usdBase *= volMult;
+
+  // Ensure meaningful size when F&G > 50 on buy side (avg > $100 feel)
+  if (isBuy && fg > 50) usdBase = Math.max(usdBase, rand(100, 280));
+
+  const size = usdBase / price;
+  if (size < 1e-8) return;
   simulateNPCTrade(size, isBuy, 'retail');
+
+  // Small F&G feedback
+  if (isBuy) G.fearGreed = clamp(G.fearGreed + rand(0.05, 0.35), 0, 100);
+  else G.fearGreed = clamp(G.fearGreed - rand(0.05, 0.4), 0, 100);
 }
 
 function minerSell() {
-  // Miners always sell, but size reduced when market is bullish
-  const conf = G.confidence;
-  let size;
-  if (conf > 60) {
-    size = rand(2000, 18000);   // light selling in bull
-  } else if (conf < 35) {
-    size = rand(15000, 120000); // panic sell
-  } else {
-    size = rand(6000, 50000);
-  }
-  simulateNPCTrade(size, false, 'miner');
-}
-
-function whaleTrade() {
-  const conf = G.confidence;
+  const fg = G.fearGreed != null ? G.fearGreed : 50;
   const price = getPrice();
   if (price <= 0) return;
 
-  // Whales follow confidence more strongly
+  const volMult = G.volumeMult || 1;
+  // Miners sell more in fear, less in greed — but always some sell pressure
+  if (fg > 70 && Math.random() < 0.45) return; // often skip in extreme greed
+
+  let usdTarget;
+  if (fg < 30) usdTarget = rand(400, 4000);      // panic
+  else if (fg < 45) usdTarget = rand(200, 1800);
+  else if (fg > 65) usdTarget = rand(40, 350);   // light
+  else usdTarget = rand(120, 900);
+
+  usdTarget *= volMult;
+  const size = usdTarget / price;
+  if (size < 1e-8) return;
+  simulateNPCTrade(size, false, 'miner');
+  G.fearGreed = clamp(G.fearGreed - rand(0.15, 0.6), 0, 100);
+}
+
+function whaleTrade() {
+  const fg = G.fearGreed != null ? G.fearGreed : 50;
+  const price = getPrice();
+  if (price <= 0) return;
+
+  const volMult = G.volumeMult || 1;
+
+  // Whales amplify the trend but can also fade extremes (contrarian 20%)
   let isBuy;
-  if (conf >= 55) {
-    isBuy = Math.random() < 0.72;
-  } else if (conf <= 40) {
-    isBuy = Math.random() < 0.28;
+  const contrarian = Math.random() < 0.18;
+  if (contrarian) {
+    isBuy = fg < 50; // buy fear, sell greed
+  } else if (fg >= 60) {
+    isBuy = Math.random() < 0.75;
+  } else if (fg <= 40) {
+    isBuy = Math.random() < 0.25;
   } else {
     isBuy = Math.random() < 0.48;
   }
 
-  let size;
-  if (isBuy) {
-    // Large buy, USD value usually several thousand dollars
-    const usdTarget = rand(800, 12000);
-    size = Math.floor(usdTarget / price);
-    size = clamp(size, 50000, 3000000);
-  } else {
-    size = rand(150000, 2000000);
-  }
+  const extremity = Math.abs(fg - 50) / 50;
+  let usdTarget = rand(600, 5000) + extremity * rand(500, 8000);
+  usdTarget *= volMult;
+  if (isBuy && fg > 55) usdTarget = Math.max(usdTarget, rand(500, 2000));
 
+  const size = usdTarget / price;
+  if (size < 1e-8) return;
   simulateNPCTrade(size, isBuy, 'whale');
+
   if (isBuy) {
-    G.confidence = clamp(G.confidence + rand(2, 7), 0, 100);
-    addNews(`🐋 Whale bought ${fmtHSC(size)} HSC`);
+    G.fearGreed = clamp(G.fearGreed + rand(2, 8), 0, 100);
+    G.confidence = clamp(G.confidence + rand(1, 5), 0, 100);
+    addNews(`🐋 Whale bought ${fmtHSC(size)} HSC · F&G ${G.fearGreed.toFixed(0)}`);
   } else {
-    G.confidence = clamp(G.confidence - rand(3, 9), 0, 100);
-    addNews(`🐋 Whale dumped ${fmtHSC(size)} HSC`);
+    G.fearGreed = clamp(G.fearGreed - rand(3, 10), 0, 100);
+    G.confidence = clamp(G.confidence - rand(2, 6), 0, 100);
+    addNews(`🐋 Whale dumped ${fmtHSC(size)} HSC · F&G ${G.fearGreed.toFixed(0)}`);
   }
 }
+
+
 
 function simulateNPCTrade(hscAmount, isBuy, type) {
   const fee = 0.05;
   if (hscAmount <= 0 || !G) return;
 
+  // Scale down if pool is tiny
+  if (isBuy && hscAmount >= G.reserveHSC * 0.5) {
+    hscAmount = Math.max(0.01, G.reserveHSC * 0.15);
+  }
+
   if (isBuy) {
-    if (hscAmount < 10 || G.reserveHSC <= hscAmount + 5) return;
+    const burnAmt = hscAmount * BURN_RATE;
+    const poolOut = hscAmount + burnAmt;
+    if (poolOut < 0.001 || G.reserveHSC <= poolOut + 0.001) return;
 
     const k = G.reserveHSC * G.reserveUSD;
-    const newHSC = G.reserveHSC - hscAmount;
-    if (newHSC <= 1) return;
+    const newHSC = G.reserveHSC - poolOut;
+    if (newHSC <= 0.0001) return;
     const newUSD = k / newHSC;
     const usdIn = newUSD - G.reserveUSD;
+    const feeAmount = usdIn * fee;
     G.reserveHSC = newHSC;
-    G.reserveUSD = newUSD + usdIn * fee;
+    G.reserveUSD = newUSD + feeAmount * (1 - LP_FEE_SHARE);
     G.volume24h += hscAmount;
+    applyBurnAndLpRewards(hscAmount, feeAmount);
     if (type === 'retail') G.confidence = clamp(G.confidence + 0.3, 0, 100);
   } else {
+    const burnAmt = hscAmount * BURN_RATE;
+    const toPool = hscAmount - burnAmt;
     const k = G.reserveHSC * G.reserveUSD;
-    const newHSC = G.reserveHSC + hscAmount;
+    const newHSC = G.reserveHSC + toPool;
     const newUSD = k / newHSC;
     const usdOut = G.reserveUSD - newUSD;
+    const feeAmount = Math.max(0, usdOut) * fee;
     G.reserveHSC = newHSC;
-    G.reserveUSD = newUSD + Math.max(0, usdOut) * fee;
+    G.reserveUSD = newUSD + feeAmount * (1 - LP_FEE_SHARE);
     G.volume24h += hscAmount;
+    applyBurnAndLpRewards(hscAmount, feeAmount);
     if (type === 'miner') G.confidence = clamp(G.confidence - 0.3, 0, 100);
   }
   recordPrice();
 }
+
+// ===================== HASHSWAP LP =====================
+function getLpPreview() {
+  const usd = parseFloat(document.getElementById('lp-usd-amount')?.value) || 0;
+  if (usd <= 0 || G.reserveUSD <= 0) return { hscNeeded: 0, usd: 0 };
+  const ratio = G.reserveHSC / G.reserveUSD;
+  const hscNeeded = usd * ratio;
+  return { hscNeeded, usd };
+}
+
+function updateLpPreview() {
+  const el = document.getElementById('lp-preview');
+  if (!el) return;
+  const { hscNeeded, usd } = getLpPreview();
+  if (usd <= 0) {
+    el.textContent = 'HSC needed: —';
+    return;
+  }
+  el.textContent = `HSC needed: ${fmtHSC(hscNeeded)} (rasio pool saat ini)`;
+}
+
+function addLiquidity() {
+  const { hscNeeded, usd } = getLpPreview();
+  if (usd < 1 || hscNeeded <= 0) {
+    toast('Masukkan jumlah USD yang valid', 'danger');
+    return;
+  }
+  if (G.cash < usd) {
+    toast('Cash tidak cukup', 'danger');
+    return;
+  }
+  if (G.hsc < hscNeeded) {
+    toast('HSC tidak cukup untuk rasio pool', 'danger');
+    return;
+  }
+
+  // Mint LP shares proportional to contribution
+  let shares;
+  if (G.totalLpShares <= 0 || G.reserveUSD <= 0) {
+    shares = Math.sqrt(usd * hscNeeded); // bootstrap
+    if (shares < 1) shares = usd; // fallback
+  } else {
+    // share of existing pool by USD side
+    shares = (usd / G.reserveUSD) * G.totalLpShares;
+  }
+
+  G.cash -= usd;
+  G.hsc -= hscNeeded;
+  G.reserveUSD += usd;
+  G.reserveHSC += hscNeeded;
+  G.lpShares += shares;
+  G.totalLpShares += shares;
+
+  toast(`Liquidity added: ${fmtMoney(usd)} + ${fmtHSC(hscNeeded)} HSC`, 'success');
+  addNews(`💧 You added liquidity to HashSwap (${fmtMoney(usd)})`);
+  recordPrice();
+  saveGame();
+  updateUI();
+}
+
+function removeLiquidity(pct) {
+  if (G.lpShares <= 0 || G.totalLpShares <= 0) {
+    toast('Kamu tidak punya LP shares', 'danger');
+    return;
+  }
+  const sharesOut = G.lpShares * pct;
+  const portion = sharesOut / G.totalLpShares;
+  const usdOut = G.reserveUSD * portion;
+  const hscOut = G.reserveHSC * portion;
+
+  // Leave a tiny bit in pool so it never hits zero
+  if (G.reserveHSC - hscOut < 0.001 || G.reserveUSD - usdOut < 1) {
+    toast('Tidak bisa withdraw — pool terlalu tipis', 'danger');
+    return;
+  }
+
+  G.lpShares -= sharesOut;
+  G.totalLpShares -= sharesOut;
+  G.reserveUSD -= usdOut;
+  G.reserveHSC -= hscOut;
+  G.cash += usdOut;
+  G.hsc += hscOut;
+
+  if (G.lpShares < 1e-12) G.lpShares = 0;
+  if (G.totalLpShares < 1e-12) G.totalLpShares = 0;
+
+  toast(`Removed LP: +${fmtMoney(usdOut)} + ${fmtHSC(hscOut)} HSC`, 'success');
+  addNews(`💧 You removed liquidity from HashSwap`);
+  recordPrice();
+  saveGame();
+  updateUI();
+}
+
 
 
 
@@ -1427,11 +1712,25 @@ function resetGame() {
   localStorage.removeItem('hashcoin_save');
   G = defaultState();
   document.getElementById('modal-gameover').classList.remove('show');
+  document.getElementById('modal-reset').classList.remove('show');
+  document.getElementById('modal-win').classList.remove('show');
+  if (lineChartInstance) {
+    try { lineChartInstance.destroy(); } catch (e) {}
+    lineChartInstance = null;
+  }
+  currentTF = '1m';
+  document.querySelectorAll('#tf-buttons button').forEach(b => {
+    b.classList.toggle('active', b.dataset.tf === '1m');
+  });
   addNews('New game started. Welcome, miner.');
+  addNews('Market opens with 1 HSC + $10,000 liquidity (price ≈ $10,000).');
   saveGame();
+  recordPrice();
   updateUI();
   renderAll();
+  toast('Game berhasil di-reset', 'success');
 }
+
 
 // ===================== OFFLINE PROGRESS =====================
 function processOffline() {
@@ -1534,9 +1833,13 @@ function updateUI() {
   document.getElementById('dash-mode').textContent = G.miningMode === 'offline' ? 'Offline' : G.miningMode;
   document.getElementById('dash-chance').textContent = (G.miningMode === 'solo' ? (getSoloChance()*100).toFixed(1) : '—') + '%';
   document.getElementById('dash-price').textContent = '$' + price.toFixed(6);
-  document.getElementById('dash-confidence').textContent = G.confidence.toFixed(50);
-  const sent = G.confidence >= 65 ? 'Bullish' : G.confidence <= 35 ? 'Bearish' : 'Neutral';
+  const fg = G.fearGreed != null ? G.fearGreed : 50;
+  const fgEl = document.getElementById('dash-fg');
+  if (fgEl) fgEl.textContent = fg.toFixed(0);
+  const sent = getFearGreedLabel(fg);
   document.getElementById('dash-sentiment').textContent = sent;
+  const fgBar = document.getElementById('dash-fg-bar');
+  if (fgBar) fgBar.style.width = fg + '%';
   document.getElementById('dash-volume').textContent = fmtHSC(G.volume24h);
   document.getElementById('dash-liq-hsc').textContent = fmtHSC(G.reserveHSC);
   document.getElementById('dash-cash').textContent = fmtMoney(G.cash);
@@ -1574,9 +1877,15 @@ function updateUI() {
   document.getElementById('amm-usd').textContent = fmtMoney(G.reserveUSD);
   document.getElementById('amm-k').textContent = fmt(G.reserveHSC * G.reserveUSD, 0);
   document.getElementById('amm-price').textContent = '$' + price.toFixed(6);
-  document.getElementById('amm-conf').textContent = G.confidence.toFixed(50);
-  const mult = 0.88 + (G.confidence / 100) * 0.24;
+  const fg2 = G.fearGreed != null ? G.fearGreed : 50;
+  const ammFg = document.getElementById('amm-fg');
+  if (ammFg) ammFg.textContent = fg2.toFixed(0);
+  const ammSent = document.getElementById('amm-sentiment');
+  if (ammSent) ammSent.textContent = getFearGreedLabel(fg2);
+  const mult = 0.85 + (fg2 / 100) * 0.33;
   document.getElementById('amm-mult').textContent = mult.toFixed(3) + 'x';
+  const volReg = document.getElementById('amm-vol-regime');
+  if (volReg) volReg.textContent = G._volRegimeLabel || 'Normal';
 
   // Wallet
   document.getElementById('wal-cash').textContent = fmtMoney(G.cash);
@@ -1593,10 +1902,37 @@ function updateUI() {
   document.getElementById('wal-sold').textContent = fmtHSC(G.totalSold);
   document.getElementById('wal-realized').textContent = fmtMoney(G.realizedPnL);
 
+  // Burn + LP wallet
+  const burned = G.totalBurned || 0;
+  const lpRew = G.lpRewardsEarned || 0;
+  const lpSh = G.lpShares || 0;
+  const elBurn = document.getElementById('wal-burned');
+  if (elBurn) elBurn.textContent = fmtHSC(burned);
+  const elLpR = document.getElementById('wal-lp-rewards');
+  if (elLpR) elLpR.textContent = fmtHSC(lpRew);
+  const elLpS = document.getElementById('wal-lp-shares');
+  if (elLpS) elLpS.textContent = fmt(lpSh, 4);
+
+  // HashSwap panel
+  const burnTotal = document.getElementById('burn-total');
+  if (burnTotal) burnTotal.textContent = fmtHSC(burned);
+  const lpSharesEl = document.getElementById('lp-shares');
+  if (lpSharesEl) lpSharesEl.textContent = fmt(lpSh, 4);
+  const poolShare = (G.totalLpShares > 0) ? (G.lpShares / G.totalLpShares * 100) : 0;
+  const lpPoolShare = document.getElementById('lp-pool-share');
+  if (lpPoolShare) lpPoolShare.textContent = poolShare.toFixed(2) + '%';
+  const lpVal = (G.totalLpShares > 0) ? (G.lpShares / G.totalLpShares) * (G.reserveUSD + G.reserveHSC * price) : 0;
+  const lpValueEl = document.getElementById('lp-value');
+  if (lpValueEl) lpValueEl.textContent = fmtMoney(lpVal);
+  const lpRewEl = document.getElementById('lp-rewards');
+  if (lpRewEl) lpRewEl.textContent = fmtHSC(lpRew) + ' HSC';
+  updateLpPreview();
+
   // Upgrades
+
   document.getElementById('upg-level').textContent = G.level;
   document.getElementById('upg-xp').textContent = fmt(G.xp, 0) + ' / ' + fmt(XP_PER_LEVEL, 0);
-  document.getElementById('upg-xp-bar').style.width = ((G.xp / XP_PER_LEVEL) * 1000) + '%';
+  document.getElementById('upg-xp-bar').style.width = ((G.xp / XP_PER_LEVEL) * 100) + '%';
   document.getElementById('upg-keys').textContent = G.keys;
   document.getElementById('upg-spec').textContent = G.specialization ? G.specialization.toUpperCase() + ' MASTER' : 'None';
 
@@ -1762,11 +2098,14 @@ function doTrade() {
     toast(`Bought ${fmtHSC(res.received)} HSC for ${fmtMoney(res.paid)}`, 'success');
     addNews(`🛒 You bought ${fmtHSC(res.received)} HSC`);
     G.confidence = clamp(G.confidence + 0.8, 0, 100);
+    G.fearGreed = clamp((G.fearGreed || 50) + rand(0.5, 2.5), 0, 100);
   } else {
     toast(`Sold ${fmtHSC(res.paid)} HSC for ${fmtMoney(res.received)}`, 'success');
     addNews(`💸 You sold ${fmtHSC(res.paid)} HSC`);
     G.confidence = clamp(G.confidence - 0.6, 0, 100);
+    G.fearGreed = clamp((G.fearGreed || 50) - rand(0.5, 2.8), 0, 100);
   }
+
   saveGame();
   updateUI();
 }
@@ -1827,10 +2166,14 @@ function gameLoop() {
     lastWhale = now;
   }
 
-  // Very mild mean-reversion (does not kill bull/bear trends quickly)
-  if (Math.random() < 0.015) {
-    G.confidence += (50 - G.confidence) * 0.004;
+  // Update Fear & Greed + volume regime
+  updateFearGreed();
+
+  // Mild mean-reversion on confidence only
+  if (Math.random() < 0.012) {
+    G.confidence += (50 - G.confidence) * 0.003;
   }
+
 
 
   // Volume reset
@@ -1852,7 +2195,7 @@ function gameLoop() {
   }
 
   // Progress bar visual
-  const prog = ((now - lastBlockTime) / BLOCK_TIME) * 1000;
+  const prog = ((now - lastBlockTime) / BLOCK_TIME) * 100;
   const bar = document.getElementById('dash-progress');
   if (bar) bar.style.width = Math.min(100, prog) + '%';
 }
@@ -1894,6 +2237,24 @@ function init() {
   document.getElementById('spec-trading').addEventListener('click', () => chooseSpec('trading'));
   document.getElementById('spec-pool').addEventListener('click', () => chooseSpec('pool'));
 
+  // Reset button + confirmation
+  document.getElementById('btn-reset').addEventListener('click', () => {
+    document.getElementById('modal-reset').classList.add('show');
+  });
+  document.getElementById('btn-confirm-reset').addEventListener('click', resetGame);
+
+  // HashSwap LP
+  const lpUsdInput = document.getElementById('lp-usd-amount');
+  if (lpUsdInput) lpUsdInput.addEventListener('input', updateLpPreview);
+  const btnAddLp = document.getElementById('btn-add-lp');
+  if (btnAddLp) btnAddLp.addEventListener('click', addLiquidity);
+  const btnRmLp = document.getElementById('btn-remove-lp');
+  if (btnRmLp) btnRmLp.addEventListener('click', () => removeLiquidity(0.25));
+  const btnRmAllLp = document.getElementById('btn-remove-all-lp');
+  if (btnRmAllLp) btnRmAllLp.addEventListener('click', () => removeLiquidity(1));
+
+
+
   // Timeframe buttons
   document.querySelectorAll('#tf-buttons button').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -1920,7 +2281,7 @@ function init() {
   setInterval(gameLoop, 200);
   // Initial news if empty
   if (G.news.length < 3) {
-    addNews('Market opens with 0 HSC liquidity.');
+    addNews('Market opens with 1 HSC + $10,000 liquidity (price ≈ $10,000).');
     addNews('Network hashrate is high. Solo mining will be challenging early on.');
   }
 }
