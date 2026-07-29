@@ -524,11 +524,13 @@
     <div class="grid" style="margin-top:16px">
       <div class="card">
         <h3>💧 HashSwap — Provide Liquidity</h3>
-        <div class="sub" style="margin-bottom:10px">Deposit HSC + USD sesuai rasio pool. Dapat 5% dari trading fee (dibayar HSC). 1% volume HSC di-burn.</div>
+        <div class="sub" style="margin-bottom:10px">Deposit HSC + USD sesuai rasio pool. Dapat 5% trading fee (60% USD + 40% HSC). 1% volume HSC di-burn. Remove LP untuk tarik modal USD.</div>
         <div class="row"><span>Your LP Shares</span><span id="lp-shares">0</span></div>
-        <div class="row"><span>Pool Share</span><span id="lp-pool-share">0%</span></div>
+        <div class="row"><span>Your Pool Share</span><span id="lp-pool-share">0%</span></div>
+        <div class="row"><span>NPC / Holders LP Share</span><span id="lp-npc-share">0%</span></div>
         <div class="row"><span>Your LP Value</span><span id="lp-value">$0</span></div>
-        <div class="row"><span>LP Rewards Earned</span><span id="lp-rewards">0 HSC</span></div>
+        <div class="row"><span>LP Rewards (HSC)</span><span id="lp-rewards">0 HSC</span></div>
+        <div class="row"><span>LP Rewards (USD)</span><span id="lp-rewards-usd">$0</span></div>
         <div class="form-group" style="margin-top:12px">
           <label>USD to deposit</label>
           <input type="number" id="lp-usd-amount" min="1" step="1" value="100">
@@ -544,8 +546,48 @@
         <h3>🔥 Burn Statistics</h3>
         <div class="row"><span>Total HSC Burned</span><span id="burn-total" class="negative">0</span></div>
         <div class="row"><span>Burn Rate</span><span>1% of trade volume</span></div>
-        <div class="row"><span>LP Fee Share</span><span>5% of trading fees → HSC</span></div>
+        <div class="row"><span>LP Fee Share</span><span>5% of trading fees → USD+HSC</span></div>
         <div class="sub" style="margin-top:10px">Setiap transaksi market membakar 1% HSC. LP provider mendapat bagian fee.</div>
+      </div>
+    </div>
+
+    <!-- HashStaking -->
+    <div class="grid" style="margin-top:16px">
+      <div class="card">
+        <h3>🔒 HashStaking — Lock HSC</h3>
+        <div class="sub" style="margin-bottom:10px">Kunci HSC untuk kurangi tekanan jual. Reward hanya <strong>USD</strong>. Lock lebih lama = reward lebih besar.</div>
+        <div class="row"><span>Your Staked</span><span id="stake-yours">0 HSC</span></div>
+        <div class="row"><span>Network Staked</span><span id="stake-network">0 HSC</span></div>
+        <div class="row"><span>Total Stake Rewards (USD)</span><span id="stake-rewards-usd">$0</span></div>
+        <div class="form-group" style="margin-top:10px">
+          <label>Amount HSC</label>
+          <input type="number" id="stake-amount" min="1" step="1" value="1000">
+        </div>
+        <div class="form-group">
+          <label>Lock period</label>
+          <select id="stake-tier">
+            <option value="1">1 menit — 0.05% nilai (USD)</option>
+            <option value="5">5 menit — 0.30% nilai (USD)</option>
+            <option value="15">15 menit — 1.00% nilai (USD)</option>
+            <option value="60">60 menit — 4.50% nilai (USD)</option>
+          </select>
+        </div>
+        <div class="sub" id="stake-preview">Est. reward: —</div>
+        <button class="btn btn-sm" id="btn-stake" style="margin-top:8px;width:100%">Stake HSC</button>
+        <div id="stake-list" style="margin-top:12px;font-size:0.85rem;color:var(--muted)"></div>
+      </div>
+      <div class="card">
+        <h3>Staking Tiers</h3>
+        <table>
+          <thead><tr><th>Lock</th><th>Reward (USD)</th><th>Effect</th></tr></thead>
+          <tbody>
+            <tr><td>1 min</td><td>0.05% of value</td><td>Short park</td></tr>
+            <tr><td>5 min</td><td>0.30% of value</td><td>Light lock</td></tr>
+            <tr><td>15 min</td><td>1.00% of value</td><td>Medium</td></tr>
+            <tr><td>60 min</td><td>4.50% of value</td><td>Strong hold</td></tr>
+          </tbody>
+        </table>
+        <div class="sub" style="margin-top:10px">NPC & top holders juga stake. HSC terkunci tidak bisa dijual → bantu tahan harga.</div>
       </div>
     </div>
 
@@ -554,6 +596,7 @@
         <h3>Candlestick Chart · 10s timeframe (last 20 candles)</h3>
         <canvas id="candleCanvas"></canvas>
       </div>
+
 
       <div class="card" style="grid-column: 1 / -1">
         <h3>Price History</h3>
@@ -601,6 +644,8 @@
         <h3>🔥 Wallet Burn</h3>
         <div class="row"><span>Total HSC Burned</span><span id="wal-burned" class="negative">0</span></div>
         <div class="row"><span>LP Rewards (HSC)</span><span id="wal-lp-rewards">0</span></div>
+        <div class="row"><span>LP Rewards (USD)</span><span id="wal-lp-rewards-usd">$0</span></div>
+
         <div class="row"><span>Your LP Shares</span><span id="wal-lp-shares">0</span></div>
         <div class="sub" style="margin-top:8px">1% dari setiap volume transaksi HSC di-burn permanen.</div>
       </div>
@@ -795,9 +840,19 @@ function defaultState() {
 
     // HashSwap LP + Burn
     lpShares: 0,          // player's LP shares
+    npcLpShares: 0,       // NPC / top holders LP shares
     totalLpShares: 0,     // total LP shares outstanding
     totalBurned: 0,       // HSC permanently burned
     lpRewardsEarned: 0,   // lifetime HSC earned from LP fees
+    lpRewardsEarnedUsd: 0, // lifetime USD earned from LP fees
+    lastNpcLp: 0,
+    // HashStaking
+    stakes: [],           // player active stakes {id, amount, tier, start, unlock, startPrice}
+    totalStakedHSC: 0,    // network-wide staked (player + NPC)
+    stakeRewardsUsd: 0,   // lifetime USD from staking
+    lastNpcStake: 0,
+
+
 
     // Price history for charts
     // ticks: every ~10s close price {t, p}
@@ -911,7 +966,6 @@ function getPrice() {
 function initHolders() {
   // Simulated external wallets (HSC outside AMM). Rankings only — not subtracted from reserve.
   const holders = [];
-  // Zipf-like distribution of early holdings
   let total = 0;
   const weights = [];
   for (let i = 0; i < 20; i++) {
@@ -919,12 +973,15 @@ function initHolders() {
     weights.push(w);
     total += w;
   }
-  // Seed pool ~2% of mineable as "early holder" circulating for ranking flavor
+  // Seed pool ~2% of mineable as early circulating holders
   const seedPool = MINEABLE_SUPPLY * 0.02;
   for (let i = 0; i < 20; i++) {
+    // diamondHands: 0.55–0.95 — higher = rarely sells large bags
+    const diamondHands = 0.55 + (20 - i) / 20 * 0.35 + rand(-0.05, 0.05);
     holders.push({
       name: HOLDER_NAMES[i],
       hsc: (weights[i] / total) * seedPool * rand(0.7, 1.3),
+      diamondHands: clamp(diamondHands, 0.4, 0.95),
       isPlayer: false
     });
   }
@@ -934,42 +991,80 @@ function initHolders() {
 function ensureHolders() {
   if (!G.holders || !Array.isArray(G.holders) || G.holders.length < 20) {
     G.holders = initHolders();
+  } else {
+    // Migrate missing fields
+    for (const h of G.holders) {
+      if (h.diamondHands == null) h.diamondHands = rand(0.5, 0.9);
+    }
   }
 }
 
 function getTopHolders() {
   ensureHolders();
   const list = G.holders.map(h => ({ ...h }));
-  // Inject player
-  list.push({ name: 'You', hsc: G.hsc || 0, isPlayer: true });
+  list.push({ name: 'You', hsc: G.hsc || 0, isPlayer: true, diamondHands: 1 });
   list.sort((a, b) => b.hsc - a.hsc);
   return list.slice(0, 20);
 }
 
-function pickHolder(preferWhale = false) {
+function pickHolder(preferWhale = false, forSell = false) {
   ensureHolders();
+  let candidates = G.holders.filter(h => {
+    if (forSell) return holderLiquid(h) > 100; // must have liquid (non-staked) HSC
+    return true;
+  });
+  if (candidates.length === 0) candidates = G.holders;
+
+
   if (preferWhale) {
-    // Bias toward top holders
-    const sorted = [...G.holders].sort((a, b) => b.hsc - a.hsc);
-    const top = sorted.slice(0, 8);
-    return pick(top);
+    const sorted = [...candidates].sort((a, b) => b.hsc - a.hsc);
+    return pick(sorted.slice(0, 8));
   }
-  // Weighted by holdings
+  // Weighted by holdings (sqrt so mid-tier still active)
   let sum = 0;
-  for (const h of G.holders) sum += Math.sqrt(Math.max(h.hsc, 1));
+  for (const h of candidates) sum += Math.sqrt(Math.max(h.hsc, 1));
   let r = Math.random() * sum;
-  for (const h of G.holders) {
+  for (const h of candidates) {
     r -= Math.sqrt(Math.max(h.hsc, 1));
     if (r <= 0) return h;
   }
-  return G.holders[0];
+  return candidates[0];
 }
 
 function applyHolderTrade(holder, hscAmount, isBuy) {
-  if (!holder) return;
-  if (isBuy) holder.hsc += hscAmount;
-  else holder.hsc = Math.max(0, holder.hsc - hscAmount);
+  if (!holder || holder.isPlayer) return 0;
+  if (isBuy) {
+    holder.hsc += hscAmount;
+    return hscAmount;
+  }
+  // Only liquid (non-staked) HSC can be sold
+  const liquid = holderLiquid(holder);
+  const dh = holder.diamondHands != null ? holder.diamondHands : 0.7;
+  const maxFrac = 0.18 * (1 - dh) + 0.03;
+  const maxSell = liquid * maxFrac;
+  const floor = liquid * dh * 0.35;
+  let sellAmt = Math.min(hscAmount, maxSell, Math.max(0, liquid - floor));
+  if (sellAmt < liquid * 0.001) sellAmt = 0;
+  holder.hsc = Math.max(0, holder.hsc - sellAmt);
+  return sellAmt;
 }
+
+
+// Distribute a slice of network emission to holders (they also "mine" / accumulate)
+function distributeEmissionToHolders(amount) {
+  if (!amount || amount <= 0) return;
+  ensureHolders();
+  // ~15% of network emission leaks to external holders for ranking realism
+  const share = amount * 0.15;
+  let totalW = 0;
+  for (const h of G.holders) totalW += Math.sqrt(Math.max(h.hsc, 1)) * (0.5 + (h.diamondHands || 0.7));
+  if (totalW <= 0) return;
+  for (const h of G.holders) {
+    const w = Math.sqrt(Math.max(h.hsc, 1)) * (0.5 + (h.diamondHands || 0.7));
+    h.hsc += share * (w / totalW);
+  }
+}
+
 
 function renderHolders() {
   const tbody = document.getElementById('holders-table');
@@ -1340,14 +1435,19 @@ function processMiningTick(isOffline = false) {
   // Network always advances a block (simplified)
   G.totalBlocks++;
   // Network mints the rest of the reward (if player didn't get full)
+  let minted = 0;
   if (!found || G.miningMode !== 'solo') {
-    // Approximate network minting
-    G.networkMined += reward * 0.92; // most of reward goes to network
+    minted = reward * 0.92;
+    G.networkMined += minted;
   } else {
-    G.networkMined += reward; // already added player part, but ok for total
+    minted = reward;
+    G.networkMined += minted;
   }
   // Cap
   if (G.networkMined > MAX_SUPPLY) G.networkMined = MAX_SUPPLY;
+  // External holders also accumulate from network emission
+  distributeEmissionToHolders(minted);
+
 
   // Electricity
   const hours = BLOCK_TIME / 3600000;
@@ -1364,27 +1464,49 @@ function processMiningTick(isOffline = false) {
 
 // ===================== MARKET / AMM =====================
 const BURN_RATE = 0.01;      // 1% of HSC volume burned
-const LP_FEE_SHARE = 0.05;   // 5% of trading fee → LP rewards in HSC
+const LP_FEE_SHARE = 0.05;   // 5% of trading fee → LP rewards
+const LP_REWARD_USD_PCT = 0.60; // 60% of LP fee share paid as USD
+const LP_REWARD_HSC_PCT = 0.40; // 40% paid as HSC
+
+// HashStaking tiers: minutes → reward as fraction of staked USD value
+const STAKE_TIERS = {
+  1:  { min: 1,  ms: 60 * 1000,      rate: 0.0005 }, // 0.05%
+  5:  { min: 5,  ms: 5 * 60 * 1000,  rate: 0.003 },  // 0.30%
+  15: { min: 15, ms: 15 * 60 * 1000, rate: 0.01 },   // 1.00%
+  60: { min: 60, ms: 60 * 60 * 1000, rate: 0.045 }   // 4.50%
+};
+
 
 function applyBurnAndLpRewards(hscVolume, feeUsd) {
   // 1% burn
   const burned = hscVolume * BURN_RATE;
   G.totalBurned = (G.totalBurned || 0) + burned;
 
-  // LP reward: 5% of fee value paid in HSC to LP holders
+  // LP reward: 5% of trading fee → split USD + HSC to LP providers
   if (feeUsd > 0 && G.totalLpShares > 0 && G.lpShares > 0) {
     const price = getPrice();
+    const playerShare = G.lpShares / G.totalLpShares;
+    const feeToLps = feeUsd * LP_FEE_SHARE;
+    const playerFee = feeToLps * playerShare;
+
+    // USD portion → cash
+    const usdReward = playerFee * LP_REWARD_USD_PCT;
+    if (usdReward > 0) {
+      G.cash += usdReward;
+      G.lpRewardsEarnedUsd = (G.lpRewardsEarnedUsd || 0) + usdReward;
+    }
+
+    // HSC portion
     if (price > 0) {
-      const rewardPoolHsc = (feeUsd * LP_FEE_SHARE) / price;
-      const playerShare = G.lpShares / G.totalLpShares;
-      const playerReward = rewardPoolHsc * playerShare;
-      if (playerReward > 0) {
-        G.hsc += playerReward;
-        G.lpRewardsEarned = (G.lpRewardsEarned || 0) + playerReward;
+      const hscReward = (playerFee * LP_REWARD_HSC_PCT) / price;
+      if (hscReward > 0) {
+        G.hsc += hscReward;
+        G.lpRewardsEarned = (G.lpRewardsEarned || 0) + hscReward;
       }
     }
   }
 }
+
 
 function applyAMMTrade(hscAmount, isBuy) {
   const fee = getTradeFee();
@@ -1493,14 +1615,19 @@ function npcTrade() {
   // Ensure meaningful size when F&G > 50 on buy side (avg > $100 feel)
   if (isBuy && fg > 50) usdBase = Math.max(usdBase, rand(100, 280));
 
-  const size = usdBase / price;
+  let size = usdBase / price;
   if (size < 1e-8) return;
-  const holder = pickHolder(false);
+  const holder = pickHolder(false, !isBuy);
+  // Cap sell to what holder will actually release
+  if (!isBuy) {
+    const maxFrac = 0.18 * (1 - (holder.diamondHands || 0.7)) + 0.03;
+    size = Math.min(size, holderLiquid(holder) * maxFrac);
+    if (size < 1e-8) return;
+  }
   const usdVal = size * price;
   simulateNPCTrade(size, isBuy, 'retail');
   applyHolderTrade(holder, size, isBuy);
 
-  // Top holders (rank 1-10) get named in news sometimes
   const top = getTopHolders();
   const rank = top.findIndex(t => t.name === holder.name) + 1;
   if (rank > 0 && rank <= 10 && Math.random() < 0.35) {
@@ -1527,14 +1654,25 @@ function minerSell() {
   else usdTarget = rand(120, 900);
 
   usdTarget *= volMult;
-  const size = usdTarget / price;
+  let size = usdTarget / price;
   if (size < 1e-8) return;
-  const holder = pickHolder(false);
-  const usdVal = size * price;
-  simulateNPCTrade(size, false, 'miner');
-  applyHolderTrade(holder, size, false);
-  if (Math.random() < 0.2) {
-    addNews(`⛏️ Miner ${holder.name} sold ${fmtHSC(size)} HSC (≈ ${fmtMoney(usdVal)})`);
+  // Miner sells are mostly "anonymous miners", not top holders dumping bags
+  // Only 25% attributed to named holders, and capped
+  if (Math.random() < 0.25) {
+    const holder = pickHolder(false, true);
+    const maxFrac = 0.12 * (1 - (holder.diamondHands || 0.7)) + 0.02;
+    size = Math.min(size, holderLiquid(holder) * maxFrac);
+    if (size > 1e-8) {
+      const usdVal = size * price;
+      simulateNPCTrade(size, false, 'miner');
+      applyHolderTrade(holder, size, false);
+      if (Math.random() < 0.25) {
+        addNews(`⛏️ ${holder.name} sold mining yield ${fmtHSC(size)} HSC (≈ ${fmtMoney(usdVal)})`);
+      }
+    }
+  } else {
+    // Anonymous miner sell into pool — does not drain top holders
+    simulateNPCTrade(size, false, 'miner');
   }
   G.fearGreed = clamp(G.fearGreed - rand(0.15, 0.6), 0, 100);
 }
@@ -1558,14 +1696,24 @@ function whaleTrade() {
     isBuy = Math.random() < 0.48;
   }
 
+  // Strong diamond hands less likely to dump even as "whale"
+  const holder = pickHolder(true, !isBuy);
+  if (!isBuy && (holder.diamondHands || 0.7) > 0.8 && Math.random() < 0.5) {
+    isBuy = true; // flip to buy — accumulation
+  }
+
   const extremity = Math.abs(fg - 50) / 50;
   let usdTarget = rand(600, 5000) + extremity * rand(500, 8000);
   usdTarget *= volMult;
   if (isBuy && fg > 55) usdTarget = Math.max(usdTarget, rand(500, 2000));
 
-  const size = usdTarget / price;
+  let size = usdTarget / price;
   if (size < 1e-8) return;
-  const holder = pickHolder(true); // prefer top holders for whale
+  if (!isBuy) {
+    const maxFrac = 0.15 * (1 - (holder.diamondHands || 0.7)) + 0.02;
+    size = Math.min(size, holderLiquid(holder) * maxFrac);
+    if (size < 1e-8) return;
+  }
   const usdVal = size * price;
   simulateNPCTrade(size, isBuy, 'whale');
   applyHolderTrade(holder, size, isBuy);
@@ -1581,9 +1729,10 @@ function whaleTrade() {
   } else {
     G.fearGreed = clamp(G.fearGreed - rand(3, 10), 0, 100);
     G.confidence = clamp(G.confidence - rand(2, 6), 0, 100);
-    addNews(`🐋 ${rankStr}${holder.name} dumped ${fmtHSC(size)} HSC (≈ ${fmtMoney(usdVal)}) · F&G ${G.fearGreed.toFixed(0)}`);
+    addNews(`🐋 ${rankStr}${holder.name} sold ${fmtHSC(size)} HSC (≈ ${fmtMoney(usdVal)}) · F&G ${G.fearGreed.toFixed(0)}`);
   }
 }
+
 
 
 
@@ -1722,9 +1871,272 @@ function removeLiquidity(pct) {
   updateUI();
 }
 
+function bootstrapGenesisLp() {
+  // Genesis liquidity owned by protocol / NPC LPs until player joins
+  if ((G.totalLpShares || 0) > 0) return;
+  if (G.reserveUSD <= 0 || G.reserveHSC <= 0) return;
+  const shares = Math.sqrt(G.reserveUSD * G.reserveHSC);
+  G.npcLpShares = shares;
+  G.totalLpShares = shares;
+  G.lpShares = G.lpShares || 0;
+}
 
+function npcLiquidityAction() {
+  ensureHolders();
+  bootstrapGenesisLp();
+  if (G.reserveHSC <= 0 || G.reserveUSD <= 0) return;
 
+  const fg = G.fearGreed != null ? G.fearGreed : 50;
+  const now = Date.now();
+  if (now - (G.lastNpcLp || 0) < rand(18000, 45000)) return; // every ~18–45s
+  G.lastNpcLp = now;
 
+  // Probability: add more in greed, remove more in fear
+  let addChance;
+  if (fg >= 65) addChance = 0.72;
+  else if (fg >= 50) addChance = 0.55;
+  else if (fg >= 35) addChance = 0.40;
+  else addChance = 0.22;
+
+  const isAdd = Math.random() < addChance;
+  const holder = pickHolder(true, false); // prefer top holders
+
+  if (isAdd) {
+    // NPC brings USD + HSC into pool (HSC taken from holder bag)
+    const poolUsd = G.reserveUSD;
+    // Size: 0.2%–2.5% of pool USD value, scaled by F&G
+    let usdIn = poolUsd * rand(0.002, 0.025) * (0.8 + fg / 100);
+    usdIn = clamp(usdIn, 50, poolUsd * 0.08);
+    const ratio = G.reserveHSC / G.reserveUSD;
+    let hscIn = usdIn * ratio;
+
+    // Holder must have HSC; strong hands prefer providing LP
+    if (holder.hsc < hscIn) {
+      hscIn = holder.hsc * 0.15; // partial
+      usdIn = hscIn / ratio;
+    }
+    if (hscIn < 1 || usdIn < 10) return;
+    // Diamond hands more likely to LP (already picked); deduct HSC from holder
+    if ((holder.diamondHands || 0.7) < 0.5 && Math.random() < 0.4) return;
+
+    let shares;
+    if (G.totalLpShares <= 0) {
+      shares = Math.sqrt(usdIn * hscIn);
+    } else {
+      shares = (usdIn / G.reserveUSD) * G.totalLpShares;
+    }
+
+    holder.hsc -= hscIn;
+    G.reserveUSD += usdIn;
+    G.reserveHSC += hscIn;
+    G.npcLpShares = (G.npcLpShares || 0) + shares;
+    G.totalLpShares += shares;
+
+    // Track on holder
+    holder.lpShares = (holder.lpShares || 0) + shares;
+
+    if (usdIn >= 200 || Math.random() < 0.4) {
+      const top = getTopHolders();
+      const rank = top.findIndex(t => t.name === holder.name) + 1;
+      const rankStr = rank > 0 ? `#${rank} ` : '';
+      addNews(`💧 ${rankStr}${holder.name} added LP ${fmtHSC(hscIn)} HSC + ${fmtMoney(usdIn)} to HashSwap`);
+    }
+    recordPrice();
+  } else {
+    // Remove NPC liquidity
+    const npcShares = G.npcLpShares || 0;
+    if (npcShares <= 0 || G.totalLpShares <= 0) return;
+
+    // Remove 5%–25% of this holder's LP or of NPC pool
+    let holderShares = holder.lpShares || 0;
+    let sharesOut;
+    if (holderShares > 0) {
+      sharesOut = holderShares * rand(0.08, 0.35);
+    } else {
+      sharesOut = npcShares * rand(0.03, 0.12);
+    }
+    if (sharesOut <= 0 || sharesOut >= G.totalLpShares * 0.5) return;
+
+    const portion = sharesOut / G.totalLpShares;
+    const usdOut = G.reserveUSD * portion;
+    const hscOut = G.reserveHSC * portion;
+
+    // Keep pool alive
+    if (G.reserveHSC - hscOut < GENESIS_HSC * 0.01 || G.reserveUSD - usdOut < 1000) return;
+
+    G.npcLpShares = Math.max(0, npcShares - sharesOut);
+    G.totalLpShares -= sharesOut;
+    if (holder.lpShares) holder.lpShares = Math.max(0, holder.lpShares - sharesOut);
+    G.reserveUSD -= usdOut;
+    G.reserveHSC -= hscOut;
+    holder.hsc += hscOut; // HSC returns to holder; USD leaves with NPC
+
+    if (usdOut >= 200 || Math.random() < 0.35) {
+      const top = getTopHolders();
+      const rank = top.findIndex(t => t.name === holder.name) + 1;
+      const rankStr = rank > 0 ? `#${rank} ` : '';
+      addNews(`💧 ${rankStr}${holder.name} removed LP (−${fmtMoney(usdOut)}) from HashSwap`);
+    }
+    recordPrice();
+  }
+}
+
+// ===================== HASHSTAKING =====================
+function getPlayerStakedTotal() {
+  if (!G.stakes) return 0;
+  return G.stakes.reduce((s, x) => s + x.amount, 0);
+}
+
+function updateStakePreview() {
+  const el = document.getElementById('stake-preview');
+  if (!el) return;
+  const amt = parseFloat(document.getElementById('stake-amount')?.value) || 0;
+  const tierKey = document.getElementById('stake-tier')?.value || '1';
+  const tier = STAKE_TIERS[tierKey];
+  if (!tier || amt <= 0) {
+    el.textContent = 'Est. reward: —';
+    return;
+  }
+  const price = getPrice();
+  const reward = amt * price * tier.rate;
+  el.textContent = `Est. reward: ${fmtMoney(reward)} USD after ${tier.min} min (at current price)`;
+}
+
+function stakeHSC() {
+  const amt = parseFloat(document.getElementById('stake-amount')?.value) || 0;
+  const tierKey = document.getElementById('stake-tier')?.value || '1';
+  const tier = STAKE_TIERS[tierKey];
+  if (!tier || amt <= 0) {
+    toast('Jumlah tidak valid', 'danger');
+    return;
+  }
+  if (G.hsc < amt) {
+    toast('HSC tidak cukup', 'danger');
+    return;
+  }
+  const price = getPrice();
+  const now = Date.now();
+  G.hsc -= amt;
+  if (!G.stakes) G.stakes = [];
+  G.stakes.push({
+    id: now + Math.random(),
+    amount: amt,
+    tier: parseInt(tierKey, 10),
+    start: now,
+    unlock: now + tier.ms,
+    startPrice: price
+  });
+  G.totalStakedHSC = (G.totalStakedHSC || 0) + amt;
+
+  // Locking HSC reduces sellable supply sentiment slightly toward greed
+  G.fearGreed = clamp((G.fearGreed || 50) + rand(0.3, 1.2), 0, 100);
+
+  toast(`Staked ${fmtHSC(amt)} HSC for ${tier.min} min`, 'success');
+  addNews(`🔒 You staked ${fmtHSC(amt)} HSC (${tier.min} min lock)`);
+  saveGame();
+  updateUI();
+}
+
+function processStakingUnlocks() {
+  if (!G.stakes || !G.stakes.length) return;
+  const now = Date.now();
+  const remain = [];
+  for (const s of G.stakes) {
+    if (now >= s.unlock) {
+      const tier = STAKE_TIERS[s.tier] || STAKE_TIERS[1];
+      // Reward based on value at unlock (current price) — or avg with start
+      const price = getPrice();
+      const value = s.amount * price;
+      const reward = value * tier.rate;
+      G.hsc += s.amount;
+      G.cash += reward;
+      G.stakeRewardsUsd = (G.stakeRewardsUsd || 0) + reward;
+      G.totalStakedHSC = Math.max(0, (G.totalStakedHSC || 0) - s.amount);
+      addNews(`🔓 Stake unlocked: +${fmtHSC(s.amount)} HSC + ${fmtMoney(reward)} USD reward`);
+      toast(`Stake done! +${fmtMoney(reward)} USD`, 'success');
+    } else {
+      remain.push(s);
+    }
+  }
+  G.stakes = remain;
+}
+
+function npcStakingAction() {
+  ensureHolders();
+  const now = Date.now();
+  if (now - (G.lastNpcStake || 0) < rand(25000, 60000)) return;
+  G.lastNpcStake = now;
+
+  const fg = G.fearGreed != null ? G.fearGreed : 50;
+  // More staking in fear (flight to lock) and in greed (yield chase)
+  if (Math.random() > 0.55) return;
+
+  const holder = pickHolder(true, false);
+  const liquid = Math.max(0, holder.hsc - (holder.stakedHSC || 0));
+  if (liquid < 100) return;
+
+  // Prefer longer locks when fear (diamond) or high diamondHands
+  let tierKey;
+  const r = Math.random();
+  if ((holder.diamondHands || 0.7) > 0.8 || fg < 35) {
+    tierKey = r < 0.4 ? 60 : r < 0.7 ? 15 : 5;
+  } else if (fg > 65) {
+    tierKey = r < 0.3 ? 60 : r < 0.6 ? 15 : r < 0.85 ? 5 : 1;
+  } else {
+    tierKey = r < 0.25 ? 60 : r < 0.5 ? 15 : r < 0.8 ? 5 : 1;
+  }
+  const tier = STAKE_TIERS[tierKey];
+  const frac = rand(0.05, 0.25) * (holder.diamondHands || 0.7);
+  let amt = liquid * frac;
+  if (amt < 10) return;
+
+  holder.stakedHSC = (holder.stakedHSC || 0) + amt;
+  // HSC stays in holder.hsc total but locked via stakedHSC
+  G.totalStakedHSC = (G.totalStakedHSC || 0) + amt;
+
+  if (!holder.stakeUnlocks) holder.stakeUnlocks = [];
+  holder.stakeUnlocks.push({ amount: amt, unlock: now + tier.ms, tier: tierKey, rate: tier.rate });
+
+  G.fearGreed = clamp((G.fearGreed || 50) + rand(0.15, 0.8), 0, 100);
+
+  if (amt * getPrice() > 150 || Math.random() < 0.3) {
+    const top = getTopHolders();
+    const rank = top.findIndex(t => t.name === holder.name) + 1;
+    const rankStr = rank > 0 ? `#${rank} ` : '';
+    addNews(`🔒 ${rankStr}${holder.name} staked ${fmtHSC(amt)} HSC (${tier.min} min)`);
+  }
+}
+
+function processNpcStakeUnlocks() {
+  ensureHolders();
+  const now = Date.now();
+  const price = getPrice();
+  for (const holder of G.holders) {
+    if (!holder.stakeUnlocks || !holder.stakeUnlocks.length) continue;
+    const remain = [];
+    for (const s of holder.stakeUnlocks) {
+      if (now >= s.unlock) {
+        const reward = s.amount * price * s.rate;
+        // Unlock: staked becomes liquid again (already in hsc)
+        holder.stakedHSC = Math.max(0, (holder.stakedHSC || 0) - s.amount);
+        G.totalStakedHSC = Math.max(0, (G.totalStakedHSC || 0) - s.amount);
+        // NPC "receives" USD off-books; slight buy pressure via F&G
+        G.fearGreed = clamp((G.fearGreed || 50) + rand(0.1, 0.5), 0, 100);
+        if (reward > 100 && Math.random() < 0.25) {
+          addNews(`🔓 ${holder.name} unlocked stake + ~${fmtMoney(reward)} USD yield`);
+        }
+      } else {
+        remain.push(s);
+      }
+    }
+    holder.stakeUnlocks = remain;
+  }
+}
+
+// Cap sells to liquid (non-staked) balance for holders
+function holderLiquid(h) {
+  return Math.max(0, (h.hsc || 0) - (h.stakedHSC || 0));
+}
 
 
 // ===================== LEVEL / UPGRADES =====================
@@ -1733,6 +2145,7 @@ function checkLevelUp() {
     G.xp -= XP_PER_LEVEL;
     G.level++;
     G.keys++;
+
     addNews(`🎉 Level up! You are now level ${G.level}. +1 Upgrade Key`);
     toast(`Level ${G.level}! +1 Key`, 'success');
   }
@@ -1855,7 +2268,8 @@ function resetGame() {
   });
   addNews('New game started. Welcome, miner.');
   G.holders = initHolders();
-  addNews('Genesis: 5% supply (1.05B HSC) in HashSwap reserve + $200,000 USD.');
+  bootstrapGenesisLp();
+  addNews('Genesis: 5% supply (1.05B HSC) in HashSwap reserve + $200,000 USD (NPC LP).');
   addNews('95% supply (19.95B HSC) is mineable. Max supply 21B HSC.');
   saveGame();
   recordPrice();
@@ -1863,6 +2277,7 @@ function resetGame() {
   renderAll();
   toast('Game berhasil di-reset', 'success');
 }
+
 
 
 // ===================== OFFLINE PROGRESS =====================
@@ -2038,11 +2453,14 @@ function updateUI() {
   // Burn + LP wallet
   const burned = G.totalBurned || 0;
   const lpRew = G.lpRewardsEarned || 0;
+  const lpRewUsd = G.lpRewardsEarnedUsd || 0;
   const lpSh = G.lpShares || 0;
   const elBurn = document.getElementById('wal-burned');
   if (elBurn) elBurn.textContent = fmtHSC(burned);
   const elLpR = document.getElementById('wal-lp-rewards');
   if (elLpR) elLpR.textContent = fmtHSC(lpRew);
+  const elLpRUsd = document.getElementById('wal-lp-rewards-usd');
+  if (elLpRUsd) elLpRUsd.textContent = fmtMoney(lpRewUsd);
   const elLpS = document.getElementById('wal-lp-shares');
   if (elLpS) elLpS.textContent = fmt(lpSh, 4);
 
@@ -2054,16 +2472,45 @@ function updateUI() {
   const poolShare = (G.totalLpShares > 0) ? (G.lpShares / G.totalLpShares * 100) : 0;
   const lpPoolShare = document.getElementById('lp-pool-share');
   if (lpPoolShare) lpPoolShare.textContent = poolShare.toFixed(2) + '%';
+  const npcShare = (G.totalLpShares > 0) ? ((G.npcLpShares || 0) / G.totalLpShares * 100) : 0;
+  const lpNpcShare = document.getElementById('lp-npc-share');
+  if (lpNpcShare) lpNpcShare.textContent = npcShare.toFixed(2) + '%';
   const lpVal = (G.totalLpShares > 0) ? (G.lpShares / G.totalLpShares) * (G.reserveUSD + G.reserveHSC * price) : 0;
   const lpValueEl = document.getElementById('lp-value');
   if (lpValueEl) lpValueEl.textContent = fmtMoney(lpVal);
   const lpRewEl = document.getElementById('lp-rewards');
   if (lpRewEl) lpRewEl.textContent = fmtHSC(lpRew) + ' HSC';
+  const lpRewUsdEl = document.getElementById('lp-rewards-usd');
+  if (lpRewUsdEl) lpRewUsdEl.textContent = fmtMoney(lpRewUsd);
   updateLpPreview();
+
+  // HashStaking UI
+  const stY = document.getElementById('stake-yours');
+  if (stY) stY.textContent = fmtHSC(getPlayerStakedTotal()) + ' HSC';
+  const stN = document.getElementById('stake-network');
+  if (stN) stN.textContent = fmtHSC(G.totalStakedHSC || 0) + ' HSC';
+  const stR = document.getElementById('stake-rewards-usd');
+  if (stR) stR.textContent = fmtMoney(G.stakeRewardsUsd || 0);
+  updateStakePreview();
+  const stakeList = document.getElementById('stake-list');
+  if (stakeList) {
+    if (!G.stakes || !G.stakes.length) {
+      stakeList.innerHTML = '<div class="sub">No active stakes</div>';
+    } else {
+      const now = Date.now();
+      stakeList.innerHTML = G.stakes.map(s => {
+        const left = Math.max(0, s.unlock - now);
+        const m = Math.floor(left / 60000);
+        const sec = Math.floor((left % 60000) / 1000);
+        return `<div class="row"><span>${fmtHSC(s.amount)} · ${s.tier}m</span><span>${m}m ${sec}s left</span></div>`;
+      }).join('');
+    }
+  }
 
   // Upgrades
 
   document.getElementById('upg-level').textContent = G.level;
+
   document.getElementById('upg-xp').textContent = fmt(G.xp, 0) + ' / ' + fmt(XP_PER_LEVEL, 0);
   document.getElementById('upg-xp-bar').style.width = ((G.xp / XP_PER_LEVEL) * 100) + '%';
   document.getElementById('upg-keys').textContent = G.keys;
@@ -2306,8 +2753,18 @@ function gameLoop() {
     lastWhale = now;
   }
 
+  // NPC / top holders provide or remove HashSwap liquidity
+  npcLiquidityAction();
+
+  // HashStaking: player unlocks + NPC stake/unlock
+  processStakingUnlocks();
+  processNpcStakeUnlocks();
+  npcStakingAction();
+
   // Update Fear & Greed + volume regime
   updateFearGreed();
+
+
 
   // Mild mean-reversion on confidence only
   if (Math.random() < 0.012) {
@@ -2393,6 +2850,14 @@ function init() {
   const btnRmAllLp = document.getElementById('btn-remove-all-lp');
   if (btnRmAllLp) btnRmAllLp.addEventListener('click', () => removeLiquidity(1));
 
+  // HashStaking
+  const stakeAmt = document.getElementById('stake-amount');
+  if (stakeAmt) stakeAmt.addEventListener('input', updateStakePreview);
+  const stakeTier = document.getElementById('stake-tier');
+  if (stakeTier) stakeTier.addEventListener('change', updateStakePreview);
+  const btnStake = document.getElementById('btn-stake');
+  if (btnStake) btnStake.addEventListener('click', stakeHSC);
+
 
 
   // Timeframe buttons
@@ -2422,7 +2887,9 @@ function init() {
     G.reserveUSD = GENESIS_USD;
     G.networkMined = Math.max(G.networkMined, GENESIS_HSC);
   }
+  bootstrapGenesisLp();
   recordPrice(); // seed current price
+
 
   renderAll();
   setInterval(gameLoop, 200);
