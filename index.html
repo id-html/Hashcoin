@@ -410,11 +410,42 @@
           <span>Network Hashrate</span>
           <span id="dash-net-hash">—</span>
         </div>
+        <div class="row">
+          <span>Active Miners</span>
+          <span id="dash-active-miners">—</span>
+        </div>
+        <div class="row">
+          <span>Your Share</span>
+          <span id="dash-hash-share">—</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid" style="margin-top:16px">
+      <div class="card">
+        <h3>📊 Supply Distribution</h3>
+        <div class="chart-container" style="height:280px">
+          <canvas id="supplyPie"></canvas>
+        </div>
+        <div class="row" style="margin-top:8px"><span>Circulating</span><span id="sup-circ">0</span></div>
+        <div class="row"><span>Burned</span><span id="sup-burned">0</span></div>
+        <div class="row"><span>Mineable left</span><span id="sup-mineable">0</span></div>
+        <div class="row"><span>In LP (HSC)</span><span id="sup-lp-hsc">0</span></div>
+        <div class="row"><span>In LP (USD)</span><span id="sup-lp-usd">$0</span></div>
+        <div class="row"><span>Staked</span><span id="sup-staked">0</span></div>
+      </div>
+      <div class="card">
+        <h3>⛏️ Top 20 Miners (Hashrate)</h3>
+        <table>
+          <thead><tr><th>#</th><th>Miner</th><th>Hashrate</th><th>Share</th></tr></thead>
+          <tbody id="miners-table"></tbody>
+        </table>
       </div>
     </div>
   </div>
 
   <!-- MINING -->
+
   <div class="panel" id="panel-mining">
     <div class="grid">
       <div class="card">
@@ -672,14 +703,32 @@
     <div class="upgrade-grid" id="upgrade-list"></div>
     <div class="card" style="margin-top:16px" id="spec-card">
       <h3>Final Specialization (requires all upgrades)</h3>
-      <p class="sub" style="margin-bottom:12px">Cost: 100 Keys · Permanent choice</p>
-      <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <p class="sub" style="margin-bottom:12px">Cost: 100 Keys · Permanent choice · Pilih SATU</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">
         <button class="btn btn-purple" id="spec-mining" disabled>Mining Master</button>
         <button class="btn btn-purple" id="spec-trading" disabled>Trading Master</button>
         <button class="btn btn-purple" id="spec-pool" disabled>Pool Master</button>
       </div>
+      <table>
+        <thead><tr><th>Specialization</th><th>Effect</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><strong>Mining Master</strong></td>
+            <td>+35% total hashrate permanen. Cocok untuk ekspansi farm & solo/pool mining lebih agresif.</td>
+          </tr>
+          <tr>
+            <td><strong>Trading Master</strong></td>
+            <td>Trading fee −2% (stack dengan upgrade fee). Lebih murah buy/sell di market.</td>
+          </tr>
+          <tr>
+            <td><strong>Pool Master</strong></td>
+            <td>+25% hashrate efektif pool saat kamu join pool. Share reward pool lebih besar.</td>
+          </tr>
+        </tbody>
+      </table>
     </div>
   </div>
+
 
   <!-- NEWS -->
   <div class="panel" id="panel-news">
@@ -857,19 +906,15 @@ function defaultState() {
     stakeRewardsUsd: 0,   // lifetime USD from staking
     lastNpcStake: 0,
     diamondHandCheat: false, // secret code: lock F&G at 100
-
-
-
-
+    needForSpeed: false,     // secret: block time 1s
+    npcMiners: null,         // NPC miner fleet
     // Price history for charts
-    // ticks: every ~10s close price {t, p}
     priceTicks: [],
-    // candles: last 20 completed 10s OHLC {t, o, h, l, c}
     candles: [],
     currentCandle: null,
     // Upgrades
     unlocked: {},
-    specialization: null, // mining | trading | pool
+    specialization: null,
     // Session / runtime
     lastTick: Date.now(),
     lastSave: Date.now(),
@@ -878,10 +923,10 @@ function defaultState() {
     news: [],
     gameOver: false,
     won: false,
-    // For long play balancing
-    networkBaseHash: 1800 // starts high for long progression
+    networkBaseHash: 1800
   };
 }
+
 
 
 // ===================== UTILS =====================
@@ -955,11 +1000,181 @@ function getCurrentReward() {
   return INITIAL_REWARD / Math.pow(2, halvings);
 }
 
-function getNetworkHashrate() {
-  // Grows slowly with total blocks for long progression
-  const growth = 1 + Math.log10(1 + G.totalBlocks / 5000) * 0.8;
-  return G.networkBaseHash * growth;
+const MINER_NAMES = [
+  'RigAlpha', 'HashForge', 'NonceKing', 'SiliconBay', 'WattFarm',
+  'CoolingNest', 'BlockDrill', 'GigaRig', 'VoltMine', 'ShardNode',
+  'DeepHash', 'RackRunner', 'BitFurnace', 'CoreVault', 'PowerHive',
+  'MineStorm', 'ChipLegion', 'DataCrusher', 'TerraHash', 'OrbitRig',
+  'NeonMiner', 'AshPool', 'IronWatt', 'FluxBench', 'PrimeRig',
+  'ShadowASIC', 'LumenFarm', 'HexaNode', 'TitanCool', 'ZephyrMine',
+  'ApexRack', 'BoltHash', 'CrystalRig', 'DuneMiner', 'EchoASIC',
+  'FrostWatt', 'GraniteNode', 'HyperFarm', 'IonBench', 'JadeHash'
+];
+
+function initNpcMiners() {
+  const miners = [];
+  // Seed fleet so early network hashrate is meaningful (~1.5–3k MH/s total)
+  for (let i = 0; i < 40; i++) {
+    const base = 15 + Math.pow(40 - i, 1.4) * rand(0.8, 1.4);
+    miners.push({
+      name: MINER_NAMES[i] || ('Miner_' + (i + 1)),
+      hashrate: base,
+      active: true
+    });
+  }
+  return miners;
 }
+
+function ensureNpcMiners() {
+  if (!G.npcMiners || !Array.isArray(G.npcMiners) || G.npcMiners.length < 10) {
+    G.npcMiners = initNpcMiners();
+  }
+}
+
+function growNpcMiners() {
+  // Very slow organic growth — only a few miners expand per tick
+  ensureNpcMiners();
+  // ~1–3 random miners get a tiny bump each block
+  const n = 1 + Math.floor(Math.random() * 3);
+  for (let i = 0; i < n; i++) {
+    const m = pick(G.npcMiners.filter(x => x.active));
+    if (!m) continue;
+    m.hashrate *= rand(1.0005, 1.004);
+  }
+  // Rare larger expansion (new hardware for one NPC)
+  if (Math.random() < 0.02) {
+    const m = pick(G.npcMiners.filter(x => x.active));
+    if (m) m.hashrate *= rand(1.01, 1.06);
+  }
+}
+
+
+function getNpcMinerHashrate() {
+  ensureNpcMiners();
+  return G.npcMiners.reduce((s, m) => s + (m.active ? m.hashrate : 0), 0);
+}
+
+function getActiveMinerCount() {
+  ensureNpcMiners();
+  const npc = G.npcMiners.filter(m => m.active && m.hashrate > 0).length;
+  const playerOn = getPlayerHashrate() > 0 ? 1 : 0;
+  return npc + playerOn;
+}
+
+function getNetworkHashrate() {
+  // Actual simulation network = player + all active NPC miners
+  return getPlayerHashrate() + getNpcMinerHashrate();
+}
+
+function getMinerLeaderboard() {
+  ensureNpcMiners();
+  const list = G.npcMiners.map(m => ({
+    name: m.name,
+    hashrate: m.active ? m.hashrate : 0,
+    isPlayer: false
+  }));
+  const ph = getPlayerHashrate();
+  list.push({ name: 'You', hashrate: ph, isPlayer: true });
+  list.sort((a, b) => b.hashrate - a.hashrate);
+  return list.slice(0, 20);
+}
+
+function getBlockTime() {
+  return G.needForSpeed ? 1000 : BLOCK_TIME;
+}
+
+function getSupplyBreakdown() {
+  const mined = G.networkMined || 0;
+  const burned = G.totalBurned || 0;
+  const lp = G.reserveHSC || 0;
+  const staked = G.totalStakedHSC || 0;
+  const mineable = Math.max(0, MAX_SUPPLY - mined);
+  // Circulating ≈ mined − burned − locked in LP − staked
+  let circ = mined - burned - lp - staked;
+  if (circ < 0) circ = 0;
+  return { circ, burned, mineable, lp, staked, lpUsd: G.reserveUSD || 0, mined };
+}
+
+let supplyPieInstance = null;
+
+function updateSupplyPie(sup) {
+  const canvas = document.getElementById('supplyPie');
+  if (!canvas || typeof Chart === 'undefined') return;
+  const data = [
+    Math.max(0, sup.circ),
+    Math.max(0, sup.burned),
+    Math.max(0, sup.mineable),
+    Math.max(0, sup.lp),
+    Math.max(0, sup.staked)
+  ];
+  const labels = ['Circulating', 'Burned', 'Mineable', 'Liquidity Pool', 'Staking'];
+  const colors = ['#00d4aa', '#f85149', '#8b949e', '#00b4d8', '#a371f7'];
+
+  if (supplyPieInstance) {
+    supplyPieInstance.data.datasets[0].data = data;
+    supplyPieInstance.update('none');
+    return;
+  }
+
+  supplyPieInstance = new Chart(canvas, {
+    type: 'pie',
+    data: {
+      labels,
+      datasets: [{
+        data,
+        backgroundColor: colors,
+        borderColor: '#12161c',
+        borderWidth: 2
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: false,
+      plugins: {
+        legend: {
+          position: 'bottom',
+          labels: { color: '#e6edf3', boxWidth: 12, font: { size: 11 } }
+        },
+        tooltip: {
+          callbacks: {
+            label: (ctx) => {
+              const v = ctx.raw || 0;
+              const total = ctx.dataset.data.reduce((a, b) => a + b, 0) || 1;
+              const pct = ((v / total) * 100).toFixed(2);
+              let extra = '';
+              if (ctx.label === 'Liquidity Pool') {
+                extra = ` · USD ${fmtMoney(G.reserveUSD || 0)}`;
+              }
+              return ` ${ctx.label}: ${fmtHSC(v)} (${pct}%)${extra}`;
+            }
+          }
+        }
+      }
+    }
+  });
+}
+
+function renderMinerLeaderboard() {
+  const tbody = document.getElementById('miners-table');
+  if (!tbody) return;
+  const net = getNetworkHashrate() || 1;
+  const top = getMinerLeaderboard();
+  tbody.innerHTML = '';
+  top.forEach((m, i) => {
+    const tr = document.createElement('tr');
+    const style = m.isPlayer ? 'color:var(--accent);font-weight:600' : '';
+    const share = ((m.hashrate / net) * 100).toFixed(2) + '%';
+    tr.innerHTML = `
+      <td>${i + 1}</td>
+      <td style="${style}">${m.name}${m.isPlayer ? ' ★' : ''}</td>
+      <td>${fmt(m.hashrate, 1)} MH/s</td>
+      <td>${share}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+
 
 function getPrice() {
   if (G.reserveHSC <= 0) return 0;
@@ -1200,8 +1415,27 @@ function redeemSecretCode() {
     updateUI();
     return;
   }
+  if (code === 'needforspeed') {
+    G.needForSpeed = true;
+    toast('Need for Speed — mining every 1 second', 'success');
+    addNews('🤫 Secret: needforspeed — block time 1s');
+    input.value = '';
+    saveGame();
+    updateUI();
+    return;
+  }
+  if (code === 'thisisokay') {
+    G.needForSpeed = false;
+    toast('Mining speed restored to 10s', 'success');
+    addNews('🤫 Secret: thisisokay — block time normal');
+    input.value = '';
+    saveGame();
+    updateUI();
+    return;
+  }
   toast('Invalid code', 'danger');
 }
+
 
 
 
@@ -2341,13 +2575,19 @@ function resetGame() {
     try { lineChartInstance.destroy(); } catch (e) {}
     lineChartInstance = null;
   }
+  if (supplyPieInstance) {
+    try { supplyPieInstance.destroy(); } catch (e) {}
+    supplyPieInstance = null;
+  }
   currentTF = '1m';
   document.querySelectorAll('#tf-buttons button').forEach(b => {
     b.classList.toggle('active', b.dataset.tf === '1m');
   });
   addNews('New game started. Welcome, miner.');
   G.holders = initHolders();
+  G.npcMiners = initNpcMiners();
   bootstrapGenesisLp();
+
   addNews('Genesis: 5% supply (1.05B HSC) in HashSwap reserve + $200,000 USD (NPC LP).');
   addNews('95% supply (19.95B HSC) is mineable. Max supply 21B HSC.');
   saveGame();
@@ -2481,7 +2721,26 @@ function updateUI() {
   document.getElementById('dash-reward').textContent = fmtHSC(getCurrentReward()) + ' HSC';
   const nextHalving = HALVING_INTERVAL - (G.totalBlocks % HALVING_INTERVAL);
   document.getElementById('dash-halving').textContent = nextHalving.toLocaleString() + ' blocks';
-  document.getElementById('dash-net-hash').textContent = fmt(getNetworkHashrate(), 0) + ' MH/s';
+  const netH = getNetworkHashrate();
+  const playerH = getPlayerHashrate();
+  document.getElementById('dash-net-hash').textContent = fmt(netH, 1) + ' MH/s';
+  const actEl = document.getElementById('dash-active-miners');
+  if (actEl) actEl.textContent = String(getActiveMinerCount());
+  const shareEl = document.getElementById('dash-hash-share');
+  if (shareEl) shareEl.textContent = netH > 0 ? ((playerH / netH) * 100).toFixed(2) + '%' : '0%';
+
+  // Supply breakdown + pie
+  const sup = getSupplyBreakdown();
+  const setTxt = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+  setTxt('sup-circ', fmtHSC(sup.circ));
+  setTxt('sup-burned', fmtHSC(sup.burned));
+  setTxt('sup-mineable', fmtHSC(sup.mineable));
+  setTxt('sup-lp-hsc', fmtHSC(sup.lp));
+  setTxt('sup-lp-usd', fmtMoney(sup.lpUsd));
+  setTxt('sup-staked', fmtHSC(sup.staked));
+  updateSupplyPie(sup);
+  renderMinerLeaderboard();
+
 
   // Mining panel
   document.getElementById('solo-bonus').textContent = ((getSoloChance() - BASE_SOLO_CHANCE + 0.1)*100).toFixed(1) + '% (approx)';
@@ -2810,11 +3069,14 @@ function gameLoop() {
   const now = Date.now();
 
   // Block tick every 10s
-  if (now - lastBlockTime >= BLOCK_TIME) {
+  const bt = getBlockTime();
+  if (now - lastBlockTime >= bt) {
     processMiningTick(false);
+    growNpcMiners();
     lastBlockTime = now;
     G.lastTick = now;
   }
+
 
   // Retail trades ~ every 1s
   if (now - lastRetail >= 1000) {
@@ -2874,10 +3136,11 @@ function gameLoop() {
   }
 
   // Progress bar visual
-  const prog = ((now - lastBlockTime) / BLOCK_TIME) * 100;
+  const prog = ((now - lastBlockTime) / getBlockTime()) * 100;
   const bar = document.getElementById('dash-progress');
   if (bar) bar.style.width = Math.min(100, prog) + '%';
 }
+
 
 // ===================== INIT =====================
 function init() {
@@ -2974,6 +3237,7 @@ function init() {
   if (!G.priceTicks) G.priceTicks = [];
   if (!G.candles) G.candles = [];
   ensureHolders();
+  ensureNpcMiners();
   // Migrate old saves to new supply model if still on tiny reserve
   if (G.reserveHSC < 1000 && G.networkMined < GENESIS_HSC) {
     G.reserveHSC = GENESIS_HSC;
@@ -2982,6 +3246,7 @@ function init() {
   }
   bootstrapGenesisLp();
   recordPrice(); // seed current price
+
 
 
   renderAll();
