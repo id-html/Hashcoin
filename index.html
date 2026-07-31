@@ -418,8 +418,13 @@
           <span>Your Share</span>
           <span id="dash-hash-share">—</span>
         </div>
+        <div class="row">
+          <span>Network Holders</span>
+          <span id="dash-holders">—</span>
+        </div>
       </div>
     </div>
+
 
     <div class="grid" style="margin-top:16px">
       <div class="card">
@@ -563,7 +568,8 @@
         <div class="row"><span>Your Pool Share</span><span id="lp-pool-share">0%</span></div>
         <div class="row"><span>NPC / Holders LP Share</span><span id="lp-npc-share">0%</span></div>
         <div class="row"><span>Your LP Value</span><span id="lp-value">$0</span></div>
-        <div class="row"><span>LP Greed Floor</span><span id="lp-greed-floor">55</span></div>
+        <div class="row"><span>LP Greed Floor</span><span id="lp-greed-floor">48</span></div>
+
         <div class="row"><span>LP Rewards (HSC)</span><span id="lp-rewards">0 HSC</span></div>
         <div class="row"><span>LP Rewards (USD)</span><span id="lp-rewards-usd">$0</span></div>
 
@@ -1312,16 +1318,33 @@ function getVolumeRegime(fg) {
 }
 
 function getLpGreedFloor() {
-  // LP depth (USD reserve) supports a higher Fear&Greed floor
-  // Tier: any LP → 55 | >$10M → 60 | >$1B → 70 | >$10B → 80
+  // Retuned LP depth → Greed floor (genesis no longer forces 55)
+  // genesis only → 48 | >$1M / player LP / beyond genesis → 55
+  // >$10M → 60 | >$100M → 68 | >$1B → 75 | >$10B → 80
   const usd = G.reserveUSD || 0;
-  const hasLp = (G.totalLpShares || 0) > 0 || usd > 0;
-  if (!hasLp) return 0;
-  if (usd > 1e10) return 80;       // > $10,000,000,000
-  if (usd > 1e9) return 70;        // > $1,000,000,000
-  if (usd > 1e7) return 60;        // > $10,000,000
-  return 55;                       // LP already in HashSwap
+  if (usd <= 0 && (G.totalLpShares || 0) <= 0) return 0;
+
+  const playerLp = (G.lpShares || 0) > 0;
+  const beyondGenesis = usd > GENESIS_USD * 1.5;
+
+  if (usd > 1e10) return 80;                          // > $10B
+  if (usd > 1e9) return 75;                           // > $1B
+  if (usd > 1e8) return 68;                           // > $100M
+  if (usd > 1e7) return 60;                           // > $10M
+  if (usd > 1e6 || playerLp || beyondGenesis) return 55;
+  return 48;                                          // genesis-only depth
 }
+
+function getNetworkHolderCount() {
+  // Holder count scales with Fear & Greed
+  // F&G 80 → 8,000,000,000 holders  (≈ 100M holders per greed point)
+  const fg = G.fearGreed != null ? G.fearGreed : 50;
+  const base = (fg / 80) * 8e9;
+  // Tiny jitter so the number feels alive, still tracks greed
+  const jitter = 1 + Math.sin((G.totalBlocks || 0) / 17) * 0.002;
+  return Math.max(20, Math.floor(base * jitter));
+}
+
 
 function updateFearGreed() {
   if (!G) return;
@@ -2728,6 +2751,9 @@ function updateUI() {
   if (actEl) actEl.textContent = String(getActiveMinerCount());
   const shareEl = document.getElementById('dash-hash-share');
   if (shareEl) shareEl.textContent = netH > 0 ? ((playerH / netH) * 100).toFixed(2) + '%' : '0%';
+  const holdEl = document.getElementById('dash-holders');
+  if (holdEl) holdEl.textContent = fmt(getNetworkHolderCount(), 0);
+
 
   // Supply breakdown + pie
   const sup = getSupplyBreakdown();
