@@ -1505,7 +1505,7 @@ function whaleTrade(){
     addNews(`🐋 ${rankStr}${formatHolderName(holder)} sold ${fmtHSC(size)} HSC (≈ ${fmtMoney(usdVal)}) · F&G ${G.fearGreed.toFixed(0)}`); }
 }
 
-// Distribute one pool block to NPC members (+ optional player share)
+// Split one pool block among members (does NOT mint supply — caller mints once)
 function creditPoolBlock(poolId, reward){
   const pool = POOLS[poolId];
   if (!pool) return 0;
@@ -1518,75 +1518,86 @@ function creditPoolBlock(poolId, reward){
     if (G.specialization === 'pool') ph *= 1.25;
     totalH += ph;
   }
-
   if (totalH <= 0) return 0;
   for (const m of members) {
     const amt = netReward * ((m.hashrate || 0) / totalH);
     m.hsc = (m.hsc || 0) + amt;
     m.totalMined = (m.totalMined || 0) + amt;
   }
-  G.networkMined = Math.min(MAX_SUPPLY, (G.networkMined || 0) + netReward);
   return ph > 0 ? netReward * (ph / totalH) : 0;
 }
 
-function processSoloNpcBlock(reward){
-  ensureNpcMiners();
-  const solos = G.npcMiners.filter(m => m.active && !m.poolId);
-  if (!solos.length) return;
-  const soloH = solos.reduce((s, m) => s + (m.hashrate || 0), 0);
-  const netH = getNetworkHashrate() || 1;
-  const chance = clamp(0.12 + (soloH / netH) * 0.35, 0.08, 0.45);
-  if (Math.random() >= chance) return;
-  let r = Math.random() * soloH;
-  let winner = solos[0];
-  for (const m of solos) {
-    r -= m.hashrate || 0;
-    if (r <= 0) { winner = m; break; }
-  }
-  winner.hsc = (winner.hsc || 0) + reward;
-  winner.totalMined = (winner.totalMined || 0) + reward;
-  G.networkMined = Math.min(MAX_SUPPLY, (G.networkMined || 0) + reward);
-}
-
+// Exactly ONE block per tick. Total minted = current reward only.
 function processMiningTick(isOffline=false){
   if (G.gameOver) return;
   const reward = getCurrentReward();
   const playerActive = !isOffline && G.miningMode !== 'offline' && getPlayerHashrate() > 0;
-  let playerReward = 0, xpGain = 0;
+  ensureNpcMiners();
 
-  // --- Player solo ---
+  // Sectors compete by hashrate for the single block
+  const sectors = [];
   if (playerActive && G.miningMode === 'solo') {
-    G.attempts++;
-    xpGain = 10;
-    const chance = getSoloChance() + (Math.random() * LUCK_RANGE * 2 - LUCK_RANGE);
-    if (Math.random() < clamp(chance, 0.01, 0.9)) {
+    sectors.push({ type: 'player-solo', h: Math.max(0, getPlayerHashrate()) });
+  }
+  for (const poolId of Object.keys(POOLS)) {
+    const members = getPoolNpcMembers(poolId);
+    let h = members.reduce((s, m) => s + (m.hashrate || 0), 0);
+    if (playerActive && G.miningMode === 'pool-' + poolId) {
+      let ph = getPlayerHashrate();
+      if (G.specialization === 'pool') ph *= 1.25;
+      h += ph;
+    }
+    if (h > 0) sectors.push({ type: 'pool', poolId, h });
+  }
+  const solos = G.npcMiners.filter(m => m.active && !m.poolId);
+  const soloH = solos.reduce((s, m) => s + (m.hashrate || 0), 0);
+  if (soloH > 0) sectors.push({ type: 'solo-npc', h: soloH, solos });
+
+  const totalH = sectors.reduce((s, x) => s + x.h, 0);
+  let playerReward = 0;
+
+  if (totalH > 0) {
+    let roll = Math.random() * totalH;
+    let winner = sectors[0];
+    for (const s of sectors) {
+      roll -= s.h;
+      if (roll <= 0) { winner = s; break; }
+    }
+
+    if (winner.type === 'player-solo') {
       playerReward = reward;
       G.blocksFound++;
-      G.networkMined = Math.min(MAX_SUPPLY, (G.networkMined || 0) + reward);
+    } else if (winner.type === 'pool') {
+      const part = creditPoolBlock(winner.poolId, reward);
+      if (playerActive && G.miningMode === 'pool-' + winner.poolId && part > 0) {
+        playerReward = part;
+        G.blocksFound++;
+      }
+    } else if (winner.type === 'solo-npc') {
+      const list = winner.solos || solos;
+      let rr = Math.random() * soloH;
+      let w = list[0];
+      for (const m of list) {
+        rr -= m.hashrate || 0;
+        if (rr <= 0) { w = m; break; }
+      }
+      w.hsc = (w.hsc || 0) + reward;
+      w.totalMined = (w.totalMined || 0) + reward;
     }
+
+    // Mint exactly one block reward into supply
+    G.networkMined = Math.min(MAX_SUPPLY, (G.networkMined || 0) + reward);
   }
 
-  // --- Pools (NPC + player share) ---
-  for (const poolId of Object.keys(POOLS)) {
-    const chance = getPoolFindChance(poolId);
-    if (Math.random() >= chance) continue;
-    const part = creditPoolBlock(poolId, reward);
-    if (playerActive && G.miningMode === 'pool-' + poolId && part > 0) {
-      playerReward += part;
-      xpGain = Math.max(xpGain, 1);
-      G.blocksFound++;
-      G.attempts++;
-    }
-  }
-
-  // --- Solo NPC lottery ---
-  processSoloNpcBlock(reward);
-
-  if (playerActive && xpGain > 0) {
+  // XP: every active mining tick (not only when you win)
+  if (playerActive) {
+    G.attempts++;
+    const xpGain = G.miningMode === 'solo' ? 10 : 1;
     G.xp += xpGain;
     G.sessionXP += xpGain;
     checkLevelUp();
   }
+
   if (playerReward > 0) {
     G.hsc += playerReward;
     G.totalHscMined += playerReward;
@@ -1608,11 +1619,8 @@ function processMiningTick(isOffline=false){
 
   G.totalBlocks++;
   maybeRunTreasury();
-
-  // NPC economy: threshold sell → hardware / LP / stake
   processNpcMinerEconomy();
 
-  // Player electricity only when actively mining
   if (playerActive) {
     const stats = getHardwareStats();
     const hours = getBlockTime() / 3600000;
@@ -1630,6 +1638,7 @@ function processMiningTick(isOffline=false){
   recordPrice();
   checkWin();
 }
+
 
 
 
