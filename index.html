@@ -1176,16 +1176,53 @@ function pickHolder(preferWhale=false, forSell=false){
   return c[0];
 }
 function applyHolderTrade(holder, amt, isBuy){
-  if(!holder||holder.isPlayer) return 0;
-  if(isBuy){ holder.hsc+=amt; return amt; }
-  const liquid=holderLiquid(holder);
-  const dh=holder.diamondHands||0.7;
-  const maxFrac=0.18*(1-dh)+0.03;
-  let sell=Math.min(amt, liquid*maxFrac, Math.max(0, liquid-liquid*dh*0.35));
-  if(sell<liquid*0.001) sell=0;
-  holder.hsc=Math.max(0,holder.hsc-sell);
+  if (!holder || holder.isPlayer) return 0;
+  if (isBuy) {
+    holder.hsc = (holder.hsc || 0) + amt;
+    return amt;
+  }
+  // Sell: deduct exactly what will be traded (no phantom mint)
+  const liquid = holderLiquid(holder);
+  const dh = holder.diamondHands || 0.7;
+  const maxFrac = 0.18 * (1 - dh) + 0.03;
+  let sell = Math.min(amt, liquid * maxFrac);
+  if (sell < 1e-12) sell = 0;
+  holder.hsc = Math.max(0, (holder.hsc || 0) - sell);
   return sell;
 }
+
+// Prevent wallets from implying > circulating / max supply (old saves + trade bugs)
+function sanitizeTokenBalances(){
+  if (!G) return;
+  ensureHolders();
+  ensureNpcMiners();
+  const mined = Math.min(MAX_SUPPLY, Math.max(0, G.networkMined || 0));
+  G.networkMined = mined;
+  const burned = Math.max(0, G.totalBurned || 0);
+  const lp = Math.max(0, G.reserveHSC || 0);
+  const staked = Math.max(0, G.totalStakedHSC || 0);
+  let circ = Math.max(0, mined - burned - lp);
+  // Sum known liquid wallets (player + holders + miners), ignore staked double-count carefully
+  let known = Math.max(0, G.hsc || 0);
+  for (const h of G.holders) known += Math.max(0, h.hsc || 0);
+  for (const m of G.npcMiners) known += Math.max(0, m.hsc || 0);
+  if (known <= circ + 1e-6) return;
+  // Scale down non-player wallets proportionally so known ≈ circ
+  const playerH = Math.max(0, G.hsc || 0);
+  let other = known - playerH;
+  const targetOther = Math.max(0, circ - playerH);
+  if (other <= 0) return;
+  const scale = targetOther / other;
+  for (const h of G.holders) {
+    h.hsc = Math.max(0, (h.hsc || 0) * scale);
+    if (h.stakedHSC > h.hsc) h.stakedHSC = h.hsc;
+  }
+  for (const m of G.npcMiners) {
+    m.hsc = Math.max(0, (m.hsc || 0) * scale);
+    if ((m.stakedHSC || 0) > m.hsc) m.stakedHSC = m.hsc;
+  }
+}
+
 
 function getFearGreedLabel(fg){
   if(fg>=80) return 'Extreme Greed'; if(fg>=60) return 'Greed';
@@ -1470,15 +1507,36 @@ function npcTrade(){
   if(isBuy&&fg>50) usdBase=Math.max(usdBase,rand(100,280));
   let size=usdBase/price; if(size<1e-8) return;
   const holder=pickHolder(false,!isBuy);
-  if(!isBuy){ size=Math.min(size,holderLiquid(holder)*(0.18*(1-(holder.diamondHands||0.7))+0.03)); if(size<1e-8) return; }
-  const usdVal=size*price;
-  simulateNPCTrade(size,isBuy,'retail');
-  applyHolderTrade(holder,size,isBuy);
-  const top=getTopHolders(); const rank=top.findIndex(t=>t.name===holder.name)+1;
-  if(rank>0&&rank<=10&&Math.random()<0.35)
-    addNews(`${isBuy?'🛒':'📉'} #${rank} ${formatHolderName(holder)} ${isBuy?'bought':'sold'} ${fmtHSC(size)} HSC (≈ ${fmtMoney(usdVal)})`);
-  G.fearGreed=clamp(G.fearGreed+(isBuy?rand(0.05,0.35):-rand(0.05,0.4)),0,100);
+  if (isBuy) {
+    // Cap buy by available pool HSC
+    size = Math.min(size, Math.max(0, (G.reserveHSC || 0) * 0.12));
+    if (size < 1e-8) return;
+    const res = simulateNPCTrade(size, true, 'retail');
+    if (!res) return;
+    applyHolderTrade(holder, res.received || size, true);
+    const usdVal = res.paid || size * price;
+    const top = getTopHolders(); const rank = top.findIndex(t => t.name === holder.name) + 1;
+    if (rank > 0 && rank <= 10 && Math.random() < 0.35)
+      addNews(`🛒 #${rank} ${formatHolderName(holder)} bought ${fmtHSC(size)} HSC (≈ ${fmtMoney(usdVal)})`);
+    G.fearGreed = clamp(G.fearGreed + rand(0.05, 0.35), 0, 100);
+  } else {
+    // Deduct from holder FIRST, trade only what was deducted
+    const sold = applyHolderTrade(holder, size, false);
+    if (sold < 1e-8) return;
+    const res = simulateNPCTrade(sold, false, 'retail');
+    if (!res) {
+      // rollback if AMM failed
+      holder.hsc = (holder.hsc || 0) + sold;
+      return;
+    }
+    const usdVal = res.received || sold * price;
+    const top = getTopHolders(); const rank = top.findIndex(t => t.name === holder.name) + 1;
+    if (rank > 0 && rank <= 10 && Math.random() < 0.35)
+      addNews(`📉 #${rank} ${formatHolderName(holder)} sold ${fmtHSC(sold)} HSC (≈ ${fmtMoney(usdVal)})`);
+    G.fearGreed = clamp(G.fearGreed - rand(0.05, 0.4), 0, 100);
+  }
 }
+
 function minerSell(){
   // Legacy pressure sell replaced by processNpcMinerEconomy (threshold-based)
   processNpcMinerEconomy();
@@ -1494,16 +1552,28 @@ function whaleTrade(){
   let usd=rand(600,5000)+Math.abs(fg-50)/50*rand(500,8000);
   usd*=(G.volumeMult||1);
   let size=usd/price; if(size<1e-8) return;
-  if(!isBuy){ size=Math.min(size,holderLiquid(holder)*(0.15*(1-(holder.diamondHands||0.7))+0.02)); if(size<1e-8) return; }
-  const usdVal=size*price;
-  simulateNPCTrade(size,isBuy,'whale'); applyHolderTrade(holder,size,isBuy);
   const top=getTopHolders(); const rank=top.findIndex(t=>t.name===holder.name)+1;
   const rankStr=rank>0?`#${rank} `:'';
-  if(isBuy){ G.fearGreed=clamp(G.fearGreed+rand(2,8),0,100);
-    addNews(`🐋 ${rankStr}${formatHolderName(holder)} bought ${fmtHSC(size)} HSC (≈ ${fmtMoney(usdVal)}) · F&G ${G.fearGreed.toFixed(0)}`); }
-  else { G.fearGreed=clamp(G.fearGreed-rand(3,10),0,100);
-    addNews(`🐋 ${rankStr}${formatHolderName(holder)} sold ${fmtHSC(size)} HSC (≈ ${fmtMoney(usdVal)}) · F&G ${G.fearGreed.toFixed(0)}`); }
+  if (isBuy) {
+    size = Math.min(size, Math.max(0, (G.reserveHSC || 0) * 0.1));
+    if (size < 1e-8) return;
+    const res = simulateNPCTrade(size, true, 'whale');
+    if (!res) return;
+    applyHolderTrade(holder, res.received || size, true);
+    const usdVal = res.paid || size * price;
+    G.fearGreed = clamp(G.fearGreed + rand(2, 8), 0, 100);
+    addNews(`🐋 ${rankStr}${formatHolderName(holder)} bought ${fmtHSC(size)} HSC (≈ ${fmtMoney(usdVal)}) · F&G ${G.fearGreed.toFixed(0)}`);
+  } else {
+    const sold = applyHolderTrade(holder, size, false);
+    if (sold < 1e-8) return;
+    const res = simulateNPCTrade(sold, false, 'whale');
+    if (!res) { holder.hsc = (holder.hsc || 0) + sold; return; }
+    const usdVal = res.received || sold * price;
+    G.fearGreed = clamp(G.fearGreed - rand(3, 10), 0, 100);
+    addNews(`🐋 ${rankStr}${formatHolderName(holder)} sold ${fmtHSC(sold)} HSC (≈ ${fmtMoney(usdVal)}) · F&G ${G.fearGreed.toFixed(0)}`);
+  }
 }
+
 
 // Split one pool block among members (does NOT mint supply — caller mints once)
 function creditPoolBlock(poolId, reward){
@@ -1620,8 +1690,10 @@ function processMiningTick(isOffline=false){
   G.totalBlocks++;
   maybeRunTreasury();
   processNpcMinerEconomy();
+  if ((G.totalBlocks || 0) % 20 === 0) sanitizeTokenBalances();
 
   if (playerActive) {
+
     const stats = getHardwareStats();
     const hours = getBlockTime() / 3600000;
     let elecCost = (stats.power / 1000) * hours * ELEC_RATE * getElecMult();
@@ -2426,8 +2498,11 @@ function init(){
       G.networkMined = Math.max(G.networkMined || 0, GENESIS_HSC);
     }
   }
+  // Fix old saves: inflated holder balances from zipf / phantom sells
+  sanitizeTokenBalances();
 
   bootstrapGenesisLp();
+
   // Start of this browser session snapshot
   if (G.sessionStartAt == null) resetSessionStats();
   else {
