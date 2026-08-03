@@ -149,7 +149,9 @@ footer{text-align:center;padding:20px;color:var(--muted);font-size:.75rem}
       </div>
       <div class="card">
         <h3>⛏️ Top 20 Miners</h3>
-        <table><thead><tr><th>#</th><th>Miner</th><th>Hashrate</th><th>Share</th></tr></thead><tbody id="miners-table"></tbody></table>
+        <div class="sub" style="margin-bottom:8px">NPC: nabung HSC → jual di ambang → hardware / LP / stake</div>
+        <table><thead><tr><th>#</th><th>Miner</th><th>Hashrate</th><th>HSC</th><th>USD</th><th>Target jual</th></tr></thead><tbody id="miners-table"></tbody></table>
+
       </div>
     </div>
   </div>
@@ -827,8 +829,16 @@ function getBlockTime(){ return G.needForSpeed ? 1000 : BLOCK_TIME; }
 
 const NPC_MINER_COUNT = 99;
 
+function rollMinerSellThreshold(){
+  // Different personalities: $5k / $10k / $25k / $100k
+  const r = Math.random();
+  if (r < 0.35) return 5000;
+  if (r < 0.70) return 10000;
+  if (r < 0.90) return 25000;
+  return 100000;
+}
 function initNpcMiners(){
-  // Start equal to player: 1× Metal Miner hashrate; growth only via hardware purchases
+  // Start equal to player: 1× Metal Miner; HSC/USD from mining only; growth via hardware buy
   const baseH = (HARDWARE.find(h => h.id === 'metal') || HARDWARE[0]).hashrate;
   const list = [];
   for (let i = 0; i < NPC_MINER_COUNT; i++) {
@@ -837,35 +847,52 @@ function initNpcMiners(){
       name,
       hashrate: baseH,
       active: true,
-      hardwareCount: 1, // same starting unit as player
-      poolId: null
+      hardwareCount: 1,
+      poolId: null,
+      hsc: 0,
+      usd: 0,
+      stakedHSC: 0,
+      totalMined: 0,
+      sellThreshold: rollMinerSellThreshold(),
+      stakeUnlocks: []
     });
   }
   return list;
 }
 function ensureNpcMiners(){
   if (!G.npcMiners || G.npcMiners.length < NPC_MINER_COUNT) {
-    // Fresh or migrate short list → full 99 equal starters
     const old = G.npcMiners || [];
     G.npcMiners = initNpcMiners();
-    // Preserve progress of existing named miners if any
     for (let i = 0; i < Math.min(old.length, G.npcMiners.length); i++) {
-      if (old[i].hardwareCount > 1 || (old[i].hashrate || 0) > G.npcMiners[i].hashrate) {
-        G.npcMiners[i].hashrate = old[i].hashrate;
-        G.npcMiners[i].hardwareCount = old[i].hardwareCount || 1;
-        G.npcMiners[i].poolId = old[i].poolId ?? null;
+      const o = old[i], n = G.npcMiners[i];
+      if ((o.hardwareCount || 0) > 1 || (o.hashrate || 0) > n.hashrate) {
+        n.hashrate = o.hashrate;
+        n.hardwareCount = o.hardwareCount || 1;
+        n.poolId = o.poolId ?? null;
       }
+      if (o.hsc != null) n.hsc = o.hsc;
+      if (o.usd != null) n.usd = o.usd;
+      if (o.totalMined != null) n.totalMined = o.totalMined;
+      if (o.sellThreshold != null) n.sellThreshold = o.sellThreshold;
+      if (o.stakedHSC != null) n.stakedHSC = o.stakedHSC;
     }
     _assignNpcPoolsRaw();
   } else {
     for (const m of G.npcMiners) {
       if (m.hardwareCount == null) m.hardwareCount = 1;
       if (m.poolId === undefined) m.poolId = null;
+      if (m.hsc == null) m.hsc = 0;
+      if (m.usd == null) m.usd = 0;
+      if (m.stakedHSC == null) m.stakedHSC = 0;
+      if (m.totalMined == null) m.totalMined = 0;
+      if (m.sellThreshold == null) m.sellThreshold = rollMinerSellThreshold();
+      if (!m.stakeUnlocks) m.stakeUnlocks = [];
     }
     const anyAssigned = G.npcMiners.some(m => m.poolId);
     if (!anyAssigned) _assignNpcPoolsRaw();
   }
 }
+
 
 
 function getPoolNpcMembers(poolId){
@@ -918,52 +945,162 @@ function growNpcMiners(){
 }
 
 
-// NPC buy hardware → hashrate naik + 30% harga ke treasury. Cap 500 unit per miner.
+// Buy one hardware unit for miner using their USD balance
+function npcMinerBuyHardware(m){
+  if (!m || (m.hardwareCount || 0) >= NPC_HARDWARE_CAP_PER) return false;
+  let opts;
+  if (m.hashrate < 80) opts = HARDWARE.filter(h => h.id === 'metal' || h.id === 'bronze');
+  else if (m.hashrate < 400) opts = HARDWARE.filter(h => h.id === 'bronze' || h.id === 'silver');
+  else if (m.hashrate < 2000) opts = HARDWARE.filter(h => h.id === 'silver' || h.id === 'gold');
+  else opts = HARDWARE.filter(h => h.id === 'gold' || h.id === 'diamond');
+  // Prefer affordable
+  opts = opts.filter(h => h.price <= (m.usd || 0));
+  if (!opts.length) {
+    opts = HARDWARE.filter(h => h.price <= (m.usd || 0));
+    if (!opts.length) return false;
+  }
+  const h = pick(opts);
+  m.usd -= h.price;
+  m.hardwareCount = (m.hardwareCount || 0) + 1;
+  G.npcHardwareCount = (G.npcHardwareCount || 0) + 1;
+  const tre = h.price * HW_TREASURY_PCT;
+  G.treasuryIntervalUsd = (G.treasuryIntervalUsd || 0) + tre;
+  G.treasuryTotalInflow = (G.treasuryTotalInflow || 0) + tre;
+  m.hashrate += h.hashrate * rand(0.9, 1.05);
+  if (Math.random() < 0.08) {
+    addNews(`🖥️ ${m.name} bought ${h.name} (${m.hardwareCount}/${NPC_HARDWARE_CAP_PER}) · kas ${fmtMoney(m.usd)}`);
+  }
+  return true;
+}
 
-function npcBuyHardware(){
-  ensureNpcMiners();
-  let candidates = G.npcMiners.filter(m => m.active && (m.hardwareCount || 0) < NPC_HARDWARE_CAP_PER);
-  if (!candidates.length) return;
-  const n = 1 + (Math.random() < 0.35 ? 1 : 0);
-  for (let i = 0; i < n; i++) {
-    candidates = G.npcMiners.filter(m => m.active && (m.hardwareCount || 0) < NPC_HARDWARE_CAP_PER);
-    if (!candidates.length) break;
-    candidates.sort((a, b) => a.hashrate - b.hashrate);
-    const pool = candidates.slice(0, Math.max(8, Math.floor(candidates.length * 0.6)));
-    const m = pick(pool);
-    let opts;
-    if (m.hashrate < 80) opts = HARDWARE.filter(h => h.id === 'metal' || h.id === 'bronze');
-    else if (m.hashrate < 400) opts = HARDWARE.filter(h => h.id === 'bronze' || h.id === 'silver');
-    else if (m.hashrate < 2000) opts = HARDWARE.filter(h => h.id === 'silver' || h.id === 'gold');
-    else opts = HARDWARE.filter(h => h.id === 'gold' || h.id === 'diamond');
-    const h = pick(opts);
-    m.hardwareCount = (m.hardwareCount || 0) + 1;
-    G.npcHardwareCount = (G.npcHardwareCount || 0) + 1;
-    // 30% of hardware price → HashTreasury (same as player)
-    const tre = h.price * HW_TREASURY_PCT;
-    G.treasuryIntervalUsd = (G.treasuryIntervalUsd || 0) + tre;
-    G.treasuryTotalInflow = (G.treasuryTotalInflow || 0) + tre;
-    m.hashrate += h.hashrate * rand(0.9, 1.05);
-    if (Math.random() < 0.04) {
-      addNews(`🖥️ NPC miner ${m.name} bought ${h.name} (${m.hardwareCount}/${NPC_HARDWARE_CAP_PER}) → treasury ${fmtMoney(tre)}`);
+// Miner sells HSC on AMM when portfolio value hits personal threshold
+function npcMinerTrySell(m){
+  const price = getPrice();
+  if (!m || price <= 0) return false;
+  const liquid = Math.max(0, (m.hsc || 0) - (m.stakedHSC || 0));
+  if (liquid < 1) return false;
+  const value = liquid * price;
+  const thr = m.sellThreshold || 10000;
+  if (value < thr) return false;
+  // Sell 70–100% of liquid HSC
+  const frac = rand(0.7, 1.0);
+  const size = liquid * frac;
+  const res = simulateNPCTrade(size, false, 'miner');
+  if (!res || !(res.received > 0)) return false;
+  m.hsc = Math.max(0, (m.hsc || 0) - size);
+  m.usd = (m.usd || 0) + res.received;
+  if (Math.random() < 0.12) {
+    addNews(`⛏️ ${m.name} sold ${fmtHSC(size)} HSC → ${fmtMoney(res.received)} (target ${fmtMoney(thr)})`);
+  }
+  G.fearGreed = clamp((G.fearGreed || 50) - rand(0.2, 0.8), 0, 100);
+  return true;
+}
+
+// After having USD: hardware first, then LP / reserve / stake
+function npcMinerAllocateUsd(m){
+  if (!m || (m.usd || 0) < 50) return;
+  // 1) Buy hardware while possible
+  let buys = 0;
+  while (buys < 3 && (m.hardwareCount || 0) < NPC_HARDWARE_CAP_PER && (m.usd || 0) >= 200) {
+    if (!npcMinerBuyHardware(m)) break;
+    buys++;
+  }
+  if ((m.usd || 0) < 100) return;
+  // 2) Keep ~15% buffer, try LP with part of the rest
+  const buffer = (m.usd || 0) * 0.15;
+  let free = (m.usd || 0) - buffer;
+  if (free >= 80 && G.reserveUSD > 0 && G.reserveHSC > 0 && Math.random() < 0.45) {
+    const lpUsd = Math.min(free * rand(0.25, 0.5), free);
+    const hscNeed = lpUsd * (G.reserveHSC / G.reserveUSD);
+    const liquid = Math.max(0, (m.hsc || 0) - (m.stakedHSC || 0));
+    if (liquid >= hscNeed && hscNeed > 0) {
+      let shares;
+      if ((G.totalLpShares || 0) <= 0) shares = Math.sqrt(lpUsd * hscNeed);
+      else shares = (lpUsd / G.reserveUSD) * G.totalLpShares;
+      m.usd -= lpUsd;
+      m.hsc -= hscNeed;
+      G.reserveUSD += lpUsd;
+      G.reserveHSC += hscNeed;
+      G.npcLpShares = (G.npcLpShares || 0) + shares;
+      G.totalLpShares = (G.totalLpShares || 0) + shares;
+      if (Math.random() < 0.1) addNews(`💧 ${m.name} added LP ${fmtMoney(lpUsd)}`);
     }
-
+  }
+  // 3) Stake some liquid HSC
+  const liq2 = Math.max(0, (m.hsc || 0) - (m.stakedHSC || 0));
+  if (liq2 > 1000 && Math.random() < 0.35) {
+    const tierKey = pick([1, 5, 15, 60]);
+    const tier = STAKE_TIERS[tierKey];
+    const amt = liq2 * rand(0.15, 0.4);
+    if (tier && amt > 0) {
+      m.stakedHSC = (m.stakedHSC || 0) + amt;
+      if (!m.stakeUnlocks) m.stakeUnlocks = [];
+      m.stakeUnlocks.push({ amount: amt, tier: tierKey, unlock: Date.now() + tier.ms });
+      G.totalStakedHSC = (G.totalStakedHSC || 0) + amt;
+    }
   }
 }
 
 
-
+function processNpcMinerEconomy(){
+  ensureNpcMiners();
+  const price = getPrice();
+  if (price <= 0) return;
+  // Process a batch each tick (not all 99 every time for smoothness)
+  const order = [...G.npcMiners].sort(() => Math.random() - 0.5);
+  let sold = 0;
+  for (const m of order) {
+    if (!m.active) continue;
+    // Unlock miner stakes
+    if (m.stakeUnlocks && m.stakeUnlocks.length) {
+      const now = Date.now(), remain = [];
+      for (const s of m.stakeUnlocks) {
+        if (now >= s.unlock) {
+          const tier = STAKE_TIERS[s.tier] || STAKE_TIERS[1];
+          const reward = s.amount * price * tier.rate;
+          m.stakedHSC = Math.max(0, (m.stakedHSC || 0) - s.amount);
+          G.totalStakedHSC = Math.max(0, (G.totalStakedHSC || 0) - s.amount);
+          m.usd = (m.usd || 0) + reward;
+        } else remain.push(s);
+      }
+      m.stakeUnlocks = remain;
+    }
+    if (sold < 8 && npcMinerTrySell(m)) {
+      sold++;
+      npcMinerAllocateUsd(m);
+    } else if ((m.usd || 0) >= 200) {
+      npcMinerAllocateUsd(m);
+    }
+  }
+}
 
 function getNpcMinerHashrate(){ ensureNpcMiners(); return G.npcMiners.reduce((s,m)=>s+(m.active?m.hashrate:0),0); }
 function getActiveMinerCount(){ ensureNpcMiners(); return G.npcMiners.filter(m=>m.active).length + (getPlayerHashrate()>0?1:0); }
 function getNetworkHashrate(){ return getPlayerHashrate()+getNpcMinerHashrate(); }
 function getMinerLeaderboard(){
   ensureNpcMiners();
-  const list = G.npcMiners.map(m=>({name:m.name,hashrate:m.active?m.hashrate:0,isPlayer:false}));
-  list.push({name:'You',hashrate:getPlayerHashrate(),isPlayer:true});
+  const list = G.npcMiners.map(m=>({
+    name: m.name,
+    hashrate: m.active ? m.hashrate : 0,
+    hsc: m.hsc || 0,
+    usd: m.usd || 0,
+    sellThreshold: m.sellThreshold || 0,
+    totalMined: m.totalMined || 0,
+    isPlayer: false
+  }));
+  list.push({
+    name: 'You',
+    hashrate: getPlayerHashrate(),
+    hsc: G.hsc || 0,
+    usd: G.cash || 0,
+    sellThreshold: 0,
+    totalMined: G.totalHscMined || 0,
+    isPlayer: true
+  });
   list.sort((a,b)=>b.hashrate-a.hashrate);
   return list.slice(0,20);
 }
+
 
 function getPrice(){
   if(G.reserveHSC<=0) return 0;
@@ -1000,28 +1137,33 @@ function getNetworkHolderCount(){
   return Math.max(20, Math.floor(base*jitter));
 }
 function syncWhaleHolders(){
-  ensureHolders();
-  const circ=getSupplyBreakdown().circ;
-  const playerH=Math.max(0,G.hsc||0);
-  const external=Math.max(0,circ-playerH);
-  if(external<1){ for(const h of G.holders){ h.hsc=Math.max(0,h.hsc*0.5); if(h.hsc<1e-6)h.hsc=0; } return; }
-  const fg=G.fearGreed!=null?G.fearGreed:50;
-  const whalePool=external*clamp(0.50+(fg/100)*0.25,0.50,0.75);
-  let totalW=0; const weights=[];
-  for(let i=0;i<20;i++){ const w=1/Math.pow(i+1,1.15); weights.push(w); totalW+=w; }
-  for(let i=0;i<20;i++){
-    const target=(weights[i]/totalW)*whalePool;
-    G.holders[i].hsc=(G.holders[i].hsc||0)*0.2+target*0.8;
-    if(G.holders[i].hsc<1e-8) G.holders[i].hsc=0;
-  }
+  // Disabled: no free zipf distribution. Holders only get HSC via market trades.
+  // Miners get HSC via block rewards. Kept as no-op for call-site compatibility.
 }
 function getTopHolders(){
-  ensureHolders(); syncWhaleHolders();
-  const list=G.holders.filter(h=>(h.hsc||0)>0).map(h=>({...h}));
-  if((G.hsc||0)>0) list.push({name:'You',hsc:G.hsc,isPlayer:true,diamondHands:1});
-  list.sort((a,b)=>b.hsc-a.hsc);
-  return list.slice(0,20);
+  ensureHolders();
+  ensureNpcMiners();
+  const list = [];
+  for (const h of G.holders) {
+    if ((h.hsc || 0) > 0) list.push({ ...h, isPlayer: false, isMiner: false });
+  }
+  for (const m of G.npcMiners) {
+    if ((m.hsc || 0) > 0) {
+      list.push({
+        name: m.name,
+        hsc: m.hsc,
+        isPlayer: false,
+        isMiner: true,
+        flag: '⛏️',
+        cc: 'MN'
+      });
+    }
+  }
+  if ((G.hsc || 0) > 0) list.push({ name: 'You', hsc: G.hsc, isPlayer: true, diamondHands: 1 });
+  list.sort((a, b) => b.hsc - a.hsc);
+  return list.slice(0, 20);
 }
+
 function holderLiquid(h){ return Math.max(0,(h.hsc||0)-(h.stakedHSC||0)); }
 function pickHolder(preferWhale=false, forSell=false){
   ensureHolders();
@@ -1269,31 +1411,37 @@ function maybeRunTreasury(){
 
 function simulateNPCTrade(hscAmount,isBuy,type){
   const fee=TRADE_FEE;
-  if(hscAmount<=0||!G) return;
+  if(hscAmount<=0||!G) return null;
   if(isBuy&&hscAmount>=G.reserveHSC*0.5) hscAmount=Math.max(0.01,G.reserveHSC*0.15);
   if(isBuy){
     const burnAmt=hscAmount*BURN_RATE, poolOut=hscAmount+burnAmt;
-    if(poolOut<0.001||G.reserveHSC<=poolOut+0.001) return;
+    if(poolOut<0.001||G.reserveHSC<=poolOut+0.001) return null;
     const k=G.reserveHSC*G.reserveUSD, newHSC=G.reserveHSC-poolOut;
-    if(newHSC<=0.0001) return;
+    if(newHSC<=0.0001) return null;
     const newUSD=k/newHSC, usdIn=newUSD-G.reserveUSD, feeAmount=usdIn*fee;
     G.reserveHSC=newHSC;
     const parts=creditTradeFee(feeAmount);
     G.reserveUSD=newUSD+parts.pool;
     G.volume24h+=hscAmount;
     applyBurnAndLpRewards(hscAmount,feeAmount);
+    recordPrice();
+    return { paid: usdIn + feeAmount, received: hscAmount, fee: feeAmount };
   } else {
     const burnAmt=hscAmount*BURN_RATE, toPool=hscAmount-burnAmt;
+    if (G.reserveUSD <= 1) return null;
     const k=G.reserveHSC*G.reserveUSD, newHSC=G.reserveHSC+toPool, newUSD=k/newHSC;
     const usdOut=G.reserveUSD-newUSD, feeAmount=Math.max(0,usdOut)*fee;
+    const net = Math.max(0, usdOut - feeAmount);
     G.reserveHSC=newHSC;
     const parts=creditTradeFee(feeAmount);
     G.reserveUSD=newUSD+parts.pool;
     G.volume24h+=hscAmount;
     applyBurnAndLpRewards(hscAmount,feeAmount);
+    recordPrice();
+    return { paid: hscAmount, received: net, fee: feeAmount };
   }
-  recordPrice();
 }
+
 function retailMassTrade(){
   const price=getPrice(); if(price<=0) return;
   const holders=getNetworkHolderCount(); if(holders<1000) return;
@@ -1332,21 +1480,10 @@ function npcTrade(){
   G.fearGreed=clamp(G.fearGreed+(isBuy?rand(0.05,0.35):-rand(0.05,0.4)),0,100);
 }
 function minerSell(){
-  const fg=G.fearGreed!=null?G.fearGreed:50, price=getPrice(); if(price<=0) return;
-  ensureHolders();
-  if(G.holders.reduce((s,h)=>s+holderLiquid(h),0)<1&&(G.hsc||0)<1) return;
-  if(fg>70&&Math.random()<0.45) return;
-  let usd=fg<30?rand(400,4000):fg<45?rand(200,1800):fg>65?rand(40,350):rand(120,900);
-  usd*=(G.volumeMult||1);
-  let size=usd/price; if(size<1e-8) return;
-  if(Math.random()<0.25){
-    const holder=pickHolder(false,true);
-    size=Math.min(size,holderLiquid(holder)*(0.12*(1-(holder.diamondHands||0.7))+0.02));
-    if(size>1e-8){ simulateNPCTrade(size,false,'miner'); applyHolderTrade(holder,size,false);
-      if(Math.random()<0.25) addNews(`⛏️ ${formatHolderName(holder)} sold mining yield ${fmtHSC(size)} HSC`); }
-  } else simulateNPCTrade(size,false,'miner');
-  G.fearGreed=clamp(G.fearGreed-rand(0.15,0.6),0,100);
+  // Legacy pressure sell replaced by processNpcMinerEconomy (threshold-based)
+  processNpcMinerEconomy();
 }
+
 function whaleTrade(){
   const fg=G.fearGreed!=null?G.fearGreed:50, price=getPrice(); if(price<=0) return;
   ensureHolders();
@@ -1368,40 +1505,84 @@ function whaleTrade(){
     addNews(`🐋 ${rankStr}${formatHolderName(holder)} sold ${fmtHSC(size)} HSC (≈ ${fmtMoney(usdVal)}) · F&G ${G.fearGreed.toFixed(0)}`); }
 }
 
-function processMiningTick(isOffline=false){
-  if (G.gameOver || G.miningMode === 'offline') return;
-  const stats = getHardwareStats();
-  if (stats.hashrate <= 0) return;
-  G.attempts++;
-  const reward = getCurrentReward();
-  let found = false, playerReward = 0, xpGain = 0;
+// Distribute one pool block to NPC members (+ optional player share)
+function creditPoolBlock(poolId, reward){
+  const pool = POOLS[poolId];
+  if (!pool) return 0;
+  const netReward = reward * (1 - (pool.fee || 0));
+  const members = getPoolNpcMembers(poolId);
+  let totalH = members.reduce((s, m) => s + (m.hashrate || 0), 0);
+  let ph = 0;
+  if (G.miningMode === 'pool-' + poolId) {
+    ph = getPlayerHashrate();
+    if (G.specialization === 'pool') ph *= 1.25;
+    totalH += ph;
+  }
 
-  if (G.miningMode === 'solo') {
+  if (totalH <= 0) return 0;
+  for (const m of members) {
+    const amt = netReward * ((m.hashrate || 0) / totalH);
+    m.hsc = (m.hsc || 0) + amt;
+    m.totalMined = (m.totalMined || 0) + amt;
+  }
+  G.networkMined = Math.min(MAX_SUPPLY, (G.networkMined || 0) + netReward);
+  return ph > 0 ? netReward * (ph / totalH) : 0;
+}
+
+function processSoloNpcBlock(reward){
+  ensureNpcMiners();
+  const solos = G.npcMiners.filter(m => m.active && !m.poolId);
+  if (!solos.length) return;
+  const soloH = solos.reduce((s, m) => s + (m.hashrate || 0), 0);
+  const netH = getNetworkHashrate() || 1;
+  const chance = clamp(0.12 + (soloH / netH) * 0.35, 0.08, 0.45);
+  if (Math.random() >= chance) return;
+  let r = Math.random() * soloH;
+  let winner = solos[0];
+  for (const m of solos) {
+    r -= m.hashrate || 0;
+    if (r <= 0) { winner = m; break; }
+  }
+  winner.hsc = (winner.hsc || 0) + reward;
+  winner.totalMined = (winner.totalMined || 0) + reward;
+  G.networkMined = Math.min(MAX_SUPPLY, (G.networkMined || 0) + reward);
+}
+
+function processMiningTick(isOffline=false){
+  if (G.gameOver) return;
+  const reward = getCurrentReward();
+  const playerActive = !isOffline && G.miningMode !== 'offline' && getPlayerHashrate() > 0;
+  let playerReward = 0, xpGain = 0;
+
+  // --- Player solo ---
+  if (playerActive && G.miningMode === 'solo') {
+    G.attempts++;
     xpGain = 10;
     const chance = getSoloChance() + (Math.random() * LUCK_RANGE * 2 - LUCK_RANGE);
     if (Math.random() < clamp(chance, 0.01, 0.9)) {
-      found = true;
       playerReward = reward;
       G.blocksFound++;
-    }
-  } else if (G.miningMode.startsWith('pool-')) {
-    xpGain = 1;
-    const poolId = G.miningMode.replace('pool-', '');
-    const pool = POOLS[poolId];
-    if (pool) {
-      const poolChance = getPoolFindChance(poolId);
-      if (Math.random() < poolChance) {
-        found = true;
-        // Net reward after pool fee, pro-rata by hashrate
-        const netReward = reward * (1 - (pool.fee || 0));
-        const share = getPoolShare(poolId);
-        playerReward = netReward * share;
-        if (share > 0.0001) G.blocksFound++;
-      }
+      G.networkMined = Math.min(MAX_SUPPLY, (G.networkMined || 0) + reward);
     }
   }
 
-  if (xpGain > 0) {
+  // --- Pools (NPC + player share) ---
+  for (const poolId of Object.keys(POOLS)) {
+    const chance = getPoolFindChance(poolId);
+    if (Math.random() >= chance) continue;
+    const part = creditPoolBlock(poolId, reward);
+    if (playerActive && G.miningMode === 'pool-' + poolId && part > 0) {
+      playerReward += part;
+      xpGain = Math.max(xpGain, 1);
+      G.blocksFound++;
+      G.attempts++;
+    }
+  }
+
+  // --- Solo NPC lottery ---
+  processSoloNpcBlock(reward);
+
+  if (playerActive && xpGain > 0) {
     G.xp += xpGain;
     G.sessionXP += xpGain;
     checkLevelUp();
@@ -1409,7 +1590,6 @@ function processMiningTick(isOffline=false){
   if (playerReward > 0) {
     G.hsc += playerReward;
     G.totalHscMined += playerReward;
-    G.networkMined += playerReward;
     G.sessionHscMined = (G.sessionHscMined || 0) + playerReward;
     G.sessionBlocks = (G.sessionBlocks || 0) + 1;
     playBlockSound();
@@ -1419,45 +1599,38 @@ function processMiningTick(isOffline=false){
       toast(msg, 'success');
       notifyBlock(msg);
     } else {
-      const pct = (getPoolShare(G.miningMode.replace('pool-', '')) * 100).toFixed(2);
-      const msg = `Pool share (${pct}%) +${fmtHSC(playerReward)} HSC`;
+      const msg = `Pool payout +${fmtHSC(playerReward)} HSC`;
       addNews(`⛏️ ${msg}`);
       toast(msg, 'success');
       notifyBlock(msg);
     }
   }
 
-
   G.totalBlocks++;
   maybeRunTreasury();
-  if ((G.totalBlocks || 0) % 5 === 0) syncWhaleHolders();
 
-  // Network continues mining (other pools / solo NPCs)
-  let minted = found && G.miningMode === 'solo' ? 0 : reward * 0.9;
-  if (found && G.miningMode.startsWith('pool-')) {
-    // Rest of pool reward attributed to network (NPC shares)
-    const poolId = G.miningMode.replace('pool-', '');
-    const pool = POOLS[poolId];
-    const netReward = reward * (1 - (pool?.fee || 0));
-    minted = netReward * (1 - getPoolShare(poolId)) + reward * (pool?.fee || 0) * 0.5;
-  }
-  G.networkMined += minted;
-  if (G.networkMined > MAX_SUPPLY) G.networkMined = MAX_SUPPLY;
+  // NPC economy: threshold sell → hardware / LP / stake
+  processNpcMinerEconomy();
 
-  const hours = getBlockTime() / 3600000;
-  let elecCost = (stats.power / 1000) * hours * ELEC_RATE * getElecMult();
-  if (isOffline) elecCost *= OFFLINE_ELEC_MULT;
-  G.cash -= elecCost;
-  G.sessionElec += elecCost;
-  if (elecCost > 0) {
-    const tre = elecCost * ELEC_TREASURY_PCT;
-    G.treasuryIntervalUsd = (G.treasuryIntervalUsd || 0) + tre;
-    G.treasuryTotalInflow = (G.treasuryTotalInflow || 0) + tre;
+  // Player electricity only when actively mining
+  if (playerActive) {
+    const stats = getHardwareStats();
+    const hours = getBlockTime() / 3600000;
+    let elecCost = (stats.power / 1000) * hours * ELEC_RATE * getElecMult();
+    if (isOffline) elecCost *= OFFLINE_ELEC_MULT;
+    G.cash -= elecCost;
+    G.sessionElec += elecCost;
+    if (elecCost > 0) {
+      const tre = elecCost * ELEC_TREASURY_PCT;
+      G.treasuryIntervalUsd = (G.treasuryIntervalUsd || 0) + tre;
+      G.treasuryTotalInflow = (G.treasuryTotalInflow || 0) + tre;
+    }
+    checkBankruptcy();
   }
   recordPrice();
-  checkBankruptcy();
   checkWin();
 }
+
 
 
 
@@ -2002,13 +2175,20 @@ function renderHolders(){
 }
 function renderMinerLeaderboard(){
   const tbody=document.getElementById('miners-table'); if(!tbody) return;
-  const net=getNetworkHashrate()||1;
   tbody.innerHTML=getMinerLeaderboard().map((m,i)=>{
     const style=m.isPlayer?'color:var(--accent);font-weight:600':'';
-    return `<tr><td>${i+1}</td><td style="${style}">${m.name}${m.isPlayer?' ★':''}</td>
-      <td>${fmt(m.hashrate,1)} MH/s</td><td>${((m.hashrate/net)*100).toFixed(2)}%</td></tr>`;
+    const thr = m.isPlayer ? '—' : fmtMoney(m.sellThreshold || 0);
+    return `<tr>
+      <td>${i+1}</td>
+      <td style="${style}">${m.name}${m.isPlayer?' ★':''}</td>
+      <td>${fmt(m.hashrate,1)} MH/s</td>
+      <td>${fmtHSC(m.hsc||0)}</td>
+      <td>${fmtMoney(m.usd||0)}</td>
+      <td>${thr}</td>
+    </tr>`;
   }).join('');
 }
+
 function renderNews(){
   const el=document.getElementById('news-list'); if(!el) return;
   el.innerHTML=(G.news||[]).slice(0,40).map(n=>`<div class="news-item">${new Date(n.t).toLocaleTimeString()} — ${n.msg}</div>`).join('')||'<div class="sub">No news</div>';
@@ -2140,9 +2320,9 @@ function gameLoop(){
   const now=Date.now();
   const bt=getBlockTime();
   if(now-lastBlockTime>=bt){
-    processMiningTick(false); growNpcMiners();
-    // NPC miners buy hardware each block tick → treasury + network hashrate
-    if(Math.random() < 0.55) npcBuyHardware();
+    // Network + player mining; NPC economy (sell/hardware) runs inside tick
+    processMiningTick(G.miningMode === 'offline');
+    growNpcMiners();
     lastBlockTime=now; G.lastTick=now;
   }
   if(now-lastRetail>=1000){
@@ -2150,8 +2330,10 @@ function gameLoop(){
     for(let i=0;i<1+Math.floor(Math.random()*3);i++) retailMassTrade();
     lastRetail=now;
   }
-  if(now-lastMiner>=rand(3000,5000)){ minerSell(); lastMiner=now; }
+  // Extra economy pass occasionally
+  if(now-lastMiner>=rand(8000,15000)){ processNpcMinerEconomy(); lastMiner=now; }
   if(now-lastWhale>=rand(60000,180000)){ whaleTrade(); lastWhale=now; }
+
 
   processStakingUnlocks();
   processNpcStake();
