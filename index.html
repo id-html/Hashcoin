@@ -283,7 +283,8 @@ footer{text-align:center;padding:20px;color:var(--muted);font-size:.75rem}
         <div class="row"><span>Your Pool Share</span><span id="lp-pool-share">0%</span></div>
         <div class="row"><span>NPC LP Share</span><span id="lp-npc-share">0%</span></div>
         <div class="row"><span>LP Value</span><span id="lp-value">$0</span></div>
-        <div class="row"><span>LP Greed Floor</span><span id="lp-greed-floor">48</span></div>
+        <div class="row"><span>F&G Band (LP)</span><span id="lp-greed-floor">25–55</span></div>
+
         <div class="row"><span>LP Rewards HSC</span><span id="lp-rewards">0</span></div>
         <div class="row"><span>LP Rewards USD</span><span id="lp-rewards-usd">$0</span></div>
         <div class="form-group"><label>USD to deposit</label><input type="number" id="lp-usd-amount" value="100" min="1"></div>
@@ -437,7 +438,8 @@ footer{text-align:center;padding:20px;color:var(--muted);font-size:.75rem}
           Suasana market 0–100.<br>
           <strong>Greed tinggi</strong> → banyak yang beli, volume ramai.<br>
           <strong>Fear</strong> → lebih banyak jual.<br>
-          Likuiditas pool yang dalam menahan agar tidak selalu jatuh ke extreme fear (greed floor).
+          Likuiditas pool menentukan <strong>band Fear &amp; Greed</strong> (min–max). Pool dangkal: 25–55. Makin dalam USD di HashSwap, band naik (sampai 50–80).
+
         </p>
       </div>
     </div>
@@ -673,11 +675,24 @@ function fmtMoney(n){
 }
 
 function fmtHSC(n){
-  if(n>=1e9) return (n/1e9).toFixed(4)+'B';
-  if(n>=1e6) return (n/1e6).toFixed(3)+'M';
-  if(n>=1e3) return (n/1e3).toFixed(2)+'K';
-  return Number(n).toFixed(2);
+  // Full number, never K/M/B — up to 5 decimal places
+  const x = Number(n) || 0;
+  if (!isFinite(x)) return '0';
+  const abs = Math.abs(x);
+  let s;
+  if (abs === 0) s = '0';
+  else if (abs >= 1) {
+    // Integer part with thousand separators; up to 5 decimals if needed
+    const rounded = Math.round(x * 1e5) / 1e5;
+    s = rounded.toLocaleString('en-US', { maximumFractionDigits: 5, minimumFractionDigits: 0 });
+  } else {
+    // Small amounts: show up to 5 decimals, trim trailing zeros
+    s = x.toFixed(5).replace(/\.?0+$/, '');
+    if (s === '-0') s = '0';
+  }
+  return s;
 }
+
 
 function defaultState(){
   return {
@@ -810,28 +825,48 @@ function getCurrentReward(){
 }
 function getBlockTime(){ return G.needForSpeed ? 1000 : BLOCK_TIME; }
 
+const NPC_MINER_COUNT = 99;
+
 function initNpcMiners(){
-  return MINER_NAMES.map((name,i)=>({
-    name,
-    hashrate:15+Math.pow(40-i,1.4)*rand(0.8,1.4),
-    active:true,
-    hardwareCount:0, // units owned (cap 500 each)
-    poolId: null // null = solo; 'alpha'|'beta'|'gamma'
-  }));
+  // Start equal to player: 1× Metal Miner hashrate; growth only via hardware purchases
+  const baseH = (HARDWARE.find(h => h.id === 'metal') || HARDWARE[0]).hashrate;
+  const list = [];
+  for (let i = 0; i < NPC_MINER_COUNT; i++) {
+    const name = MINER_NAMES[i] || ('Miner_' + String(i + 1).padStart(2, '0'));
+    list.push({
+      name,
+      hashrate: baseH,
+      active: true,
+      hardwareCount: 1, // same starting unit as player
+      poolId: null
+    });
+  }
+  return list;
 }
 function ensureNpcMiners(){
-  if (!G.npcMiners || G.npcMiners.length < 10) {
+  if (!G.npcMiners || G.npcMiners.length < NPC_MINER_COUNT) {
+    // Fresh or migrate short list → full 99 equal starters
+    const old = G.npcMiners || [];
     G.npcMiners = initNpcMiners();
+    // Preserve progress of existing named miners if any
+    for (let i = 0; i < Math.min(old.length, G.npcMiners.length); i++) {
+      if (old[i].hardwareCount > 1 || (old[i].hashrate || 0) > G.npcMiners[i].hashrate) {
+        G.npcMiners[i].hashrate = old[i].hashrate;
+        G.npcMiners[i].hardwareCount = old[i].hardwareCount || 1;
+        G.npcMiners[i].poolId = old[i].poolId ?? null;
+      }
+    }
     _assignNpcPoolsRaw();
   } else {
     for (const m of G.npcMiners) {
-      if (m.hardwareCount == null) m.hardwareCount = 0;
+      if (m.hardwareCount == null) m.hardwareCount = 1;
       if (m.poolId === undefined) m.poolId = null;
     }
     const anyAssigned = G.npcMiners.some(m => m.poolId);
     if (!anyAssigned) _assignNpcPoolsRaw();
   }
 }
+
 
 function getPoolNpcMembers(poolId){
   ensureNpcMiners();
@@ -878,13 +913,10 @@ function playerJoinPool(poolId){
 const NPC_HARDWARE_CAP_PER = 500; // max hardware units PER NPC miner (= player max capacity)
 
 function growNpcMiners(){
-  ensureNpcMiners();
-  for (let i = 0; i < 1 + Math.floor(Math.random() * 2); i++) {
-    const m = pick(G.npcMiners.filter(x => x.active));
-    if (!m) continue;
-    m.hashrate *= rand(1.0003, 1.002);
-  }
+  // No organic growth — NPC hashrate only increases by buying hardware
+  return;
 }
+
 
 // NPC buy hardware → hashrate naik + 30% harga ke treasury. Cap 500 unit per miner.
 
@@ -1023,34 +1055,52 @@ function getVolumeRegime(fg){
   if(fg>=48&&fg<=52) return {label:'Quiet', mult:rand(0.3,0.7)};
   return {label:'Normal', mult:rand(0.7,1.3)};
 }
+// F&G allowed band based on HashSwap USD depth (+ player LP boost)
+function getLpGreedBand(){
+  const usd = G.reserveUSD || 0;
+  if (usd <= 0 && (G.totalLpShares || 0) <= 0) return { min: 0, max: 100 };
+  const playerLp = (G.lpShares || 0) > 0;
+  // Tier by reserve USD; player LP bumps early tier to $1M band
+  if (usd > 1e10) return { min: 50, max: 80 };
+  if (usd > 1e9)  return { min: 45, max: 75 };
+  if (usd > 1e8)  return { min: 40, max: 70 };
+  if (usd > 1e7)  return { min: 35, max: 65 };
+  if (usd > 1e6 || playerLp) return { min: 30, max: 60 };
+  // Genesis / normal shallow pool
+  return { min: 25, max: 55 };
+}
 function getLpGreedFloor(){
-  const usd=G.reserveUSD||0;
-  if(usd<=0&&(G.totalLpShares||0)<=0) return 0;
-  const playerLp=(G.lpShares||0)>0;
-  const beyond=usd>GENESIS_USD*1.5;
-  if(usd>1e10) return 80; if(usd>1e9) return 75; if(usd>1e8) return 68;
-  if(usd>1e7) return 60; if(usd>1e6||playerLp||beyond) return 55; return 48;
+  // backward-compatible: return band minimum
+  return getLpGreedBand().min;
 }
 function updateFearGreed(){
-  if(!G) return;
-  const price=getPrice();
-  if(!G.prevPrice||G.prevPrice<=0){ G.prevPrice=price; return; }
-  const change=(price-G.prevPrice)/G.prevPrice;
-  G.priceMomentum=clamp((G.priceMomentum||0)*0.85+change*15,-25,25);
-  let target=50+G.priceMomentum*2.2+(Math.random()-0.5)*8;
-  target=target*0.7+(G.confidence||50)*0.3;
-  target=clamp(target,0,100);
-  const lpFloor=getLpGreedFloor();
-  if(lpFloor>0) target=Math.max(target,lpFloor);
-  const speed=0.08+Math.abs(change)*2;
-  G.fearGreed=clamp((G.fearGreed||50)*(1-speed)+target*speed,0,100);
-  if(lpFloor>0&&G.fearGreed<lpFloor) G.fearGreed=G.fearGreed*0.7+lpFloor*0.3;
-  if(G.diamondHandCheat){ G.fearGreed=100; G.confidence=100; }
-  G.confidence=clamp(G.confidence*0.9+G.fearGreed*0.1,0,100);
-  G.prevPrice=price;
-  const regime=getVolumeRegime(G.fearGreed);
-  G.volumeMult=regime.mult; G._volRegimeLabel=regime.label;
+  if (!G) return;
+  const price = getPrice();
+  if (!G.prevPrice || G.prevPrice <= 0) { G.prevPrice = price; return; }
+  const change = (price - G.prevPrice) / G.prevPrice;
+  G.priceMomentum = clamp((G.priceMomentum || 0) * 0.85 + change * 15, -25, 25);
+  let target = 50 + G.priceMomentum * 2.2 + (Math.random() - 0.5) * 8;
+  target = target * 0.7 + (G.confidence || 50) * 0.3;
+  target = clamp(target, 0, 100);
+
+  const band = getLpGreedBand();
+  // Soft clamp target into band
+  target = clamp(target, band.min, band.max);
+
+  const speed = 0.08 + Math.abs(change) * 2;
+  G.fearGreed = clamp((G.fearGreed || 50) * (1 - speed) + target * speed, 0, 100);
+
+  // Elastic pull back into band if outside
+  if (G.fearGreed < band.min) G.fearGreed = G.fearGreed * 0.7 + band.min * 0.3;
+  if (G.fearGreed > band.max) G.fearGreed = G.fearGreed * 0.7 + band.max * 0.3;
+
+  if (G.diamondHandCheat) { G.fearGreed = 100; G.confidence = 100; }
+  G.confidence = clamp(G.confidence * 0.9 + G.fearGreed * 0.1, 0, 100);
+  G.prevPrice = price;
+  const regime = getVolumeRegime(G.fearGreed);
+  G.volumeMult = regime.mult; G._volRegimeLabel = regime.label;
 }
+
 
 function getSoloChance(hashrate){
   // Solo chance for a given hashrate (player or NPC)
@@ -1534,7 +1584,8 @@ function addLiquidity(){
   else shares=(usd/G.reserveUSD)*G.totalLpShares;
   G.cash-=usd; G.hsc-=hscNeeded; G.reserveUSD+=usd; G.reserveHSC+=hscNeeded;
   G.lpShares+=shares; G.totalLpShares+=shares;
-  toast('LP added','success'); addNews(`💧 You added LP (${fmtMoney(usd)})`);
+  toast(`LP added: ${fmtMoney(usd)} + ${fmtHSC(hscNeeded)} HSC`, 'success');
+  addNews(`💧 You added LP (${fmtMoney(usd)} + ${fmtHSC(hscNeeded)} HSC)`);
   recordPrice(); saveGame(); updateUI();
 }
 function removeLiquidity(pct){
@@ -1544,8 +1595,11 @@ function removeLiquidity(pct){
   if(G.reserveHSC-hscOut<0.001||G.reserveUSD-usdOut<1){ toast('Pool too thin','danger'); return; }
   G.lpShares-=sharesOut; G.totalLpShares-=sharesOut;
   G.reserveUSD-=usdOut; G.reserveHSC-=hscOut; G.cash+=usdOut; G.hsc+=hscOut;
-  toast('LP removed','success'); recordPrice(); saveGame(); updateUI();
+  toast(`LP removed: +${fmtMoney(usdOut)} + ${fmtHSC(hscOut)} HSC`, 'success');
+  addNews(`💧 You removed LP (+${fmtMoney(usdOut)} + ${fmtHSC(hscOut)} HSC)`);
+  recordPrice(); saveGame(); updateUI();
 }
+
 function getPlayerStakedTotal(){ return (G.stakes||[]).reduce((s,x)=>s+x.amount,0); }
 function updateStakePreview(){
   const el=document.getElementById('stake-preview'); if(!el) return;
@@ -1565,7 +1619,9 @@ function stakeHSC(){
   G.stakes.push({id:now+Math.random(), amount:amt, tier:+tierKey, start:now, unlock:now+tier.ms, startPrice:getPrice()});
   G.totalStakedHSC=(G.totalStakedHSC||0)+amt;
   G.fearGreed=clamp((G.fearGreed||50)+rand(0.3,1.2),0,100);
-  toast(`Staked ${fmtHSC(amt)}`,'success'); saveGame(); updateUI();
+  toast(`HashStaking: lock ${fmtHSC(amt)} HSC · ${tier.min} min`, 'success');
+  addNews(`🔒 You staked ${fmtHSC(amt)} HSC (${tier.min} min)`);
+  saveGame(); updateUI();
 }
 function processStakingUnlocks(){
   if(!G.stakes||!G.stakes.length) return;
@@ -1577,11 +1633,15 @@ function processStakingUnlocks(){
       G.hsc+=s.amount; G.cash+=reward;
       G.stakeRewardsUsd=(G.stakeRewardsUsd||0)+reward;
       G.totalStakedHSC=Math.max(0,(G.totalStakedHSC||0)-s.amount);
-      addNews(`🔓 Stake unlocked +${fmtMoney(reward)} USD`);
+      toast(`HashStaking mature! +${fmtHSC(s.amount)} HSC + ${fmtMoney(reward)} USD`, 'success');
+      addNews(`🔓 Stake unlocked: +${fmtHSC(s.amount)} HSC + ${fmtMoney(reward)} USD`);
+      playBlockSound();
+      notifyBlock(`Stake mature +${fmtMoney(reward)}`);
     } else remain.push(s);
   }
   G.stakes=remain;
 }
+
 
 // NPC holders stake HSC + unlock
 function processNpcStake(){
@@ -2027,7 +2087,12 @@ function updateUI(){
   set('lp-pool-share', poolShare.toFixed(2)+'%');
   set('lp-npc-share', (G.totalLpShares>0?((G.npcLpShares||0)/G.totalLpShares*100):0).toFixed(2)+'%');
   const lpVal=G.totalLpShares>0?(G.lpShares/G.totalLpShares)*(G.reserveUSD+G.reserveHSC*price):0;
-  set('lp-value', fmtMoney(lpVal)); set('lp-greed-floor', String(getLpGreedFloor()));
+  set('lp-value', fmtMoney(lpVal));
+  {
+    const b = getLpGreedBand();
+    set('lp-greed-floor', b.min + '–' + b.max);
+  }
+
   set('lp-rewards', fmtHSC(G.lpRewardsEarned||0)+' HSC'); set('lp-rewards-usd', fmtMoney(G.lpRewardsEarnedUsd||0));
   set('burn-total', fmtHSC(G.totalBurned||0));
   updateLpPreview();
