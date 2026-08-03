@@ -1196,32 +1196,60 @@ function sanitizeTokenBalances(){
   if (!G) return;
   ensureHolders();
   ensureNpcMiners();
-  const mined = Math.min(MAX_SUPPLY, Math.max(0, G.networkMined || 0));
-  G.networkMined = mined;
-  const burned = Math.max(0, G.totalBurned || 0);
-  const lp = Math.max(0, G.reserveHSC || 0);
-  const staked = Math.max(0, G.totalStakedHSC || 0);
-  let circ = Math.max(0, mined - burned - lp);
-  // Sum known liquid wallets (player + holders + miners), ignore staked double-count carefully
-  let known = Math.max(0, G.hsc || 0);
-  for (const h of G.holders) known += Math.max(0, h.hsc || 0);
-  for (const m of G.npcMiners) known += Math.max(0, m.hsc || 0);
-  if (known <= circ + 1e-6) return;
-  // Scale down non-player wallets proportionally so known ≈ circ
-  const playerH = Math.max(0, G.hsc || 0);
-  let other = known - playerH;
-  const targetOther = Math.max(0, circ - playerH);
-  if (other <= 0) return;
-  const scale = targetOther / other;
+  G.networkMined = Math.min(MAX_SUPPLY, Math.max(0, G.networkMined || 0));
+  G.totalBurned = Math.max(0, G.totalBurned || 0);
+  G.retailHsc = Math.max(0, G.retailHsc || 0);
+
+  // Hard cap every wallet to mined supply
+  const cap = G.networkMined;
+  G.hsc = Math.min(Math.max(0, G.hsc || 0), cap);
   for (const h of G.holders) {
-    h.hsc = Math.max(0, (h.hsc || 0) * scale);
-    if (h.stakedHSC > h.hsc) h.stakedHSC = h.hsc;
+    h.hsc = Math.min(Math.max(0, h.hsc || 0), cap);
+    h.stakedHSC = Math.min(Math.max(0, h.stakedHSC || 0), h.hsc);
   }
   for (const m of G.npcMiners) {
-    m.hsc = Math.max(0, (m.hsc || 0) * scale);
-    if ((m.stakedHSC || 0) > m.hsc) m.stakedHSC = m.hsc;
+    m.hsc = Math.min(Math.max(0, m.hsc || 0), cap);
+    m.stakedHSC = Math.min(Math.max(0, m.stakedHSC || 0), m.hsc);
+  }
+
+  // Sum all accounted HSC outside LP
+  let known = G.hsc || 0;
+  for (const h of G.holders) known += h.hsc || 0;
+  for (const m of G.npcMiners) known += m.hsc || 0;
+  known += G.retailHsc || 0;
+
+  const lp = Math.max(0, G.reserveHSC || 0);
+  const burned = G.totalBurned || 0;
+  // Max that can exist outside LP = mined - burned - lp
+  const maxOutside = Math.max(0, G.networkMined - burned - lp);
+  if (known <= maxOutside + 1) return;
+
+  // Scale down non-player first
+  const playerH = G.hsc || 0;
+  let other = known - playerH;
+  const targetOther = Math.max(0, maxOutside - playerH);
+  if (other > 0 && targetOther < other) {
+    const scale = targetOther / other;
+    for (const h of G.holders) {
+      h.hsc *= scale;
+      h.stakedHSC = Math.min(h.stakedHSC || 0, h.hsc);
+    }
+    for (const m of G.npcMiners) {
+      m.hsc *= scale;
+      m.stakedHSC = Math.min(m.stakedHSC || 0, m.hsc);
+    }
+    G.retailHsc = (G.retailHsc || 0) * scale;
+  }
+  // If still over because player alone is huge, clamp player
+  known = (G.hsc || 0);
+  for (const h of G.holders) known += h.hsc || 0;
+  for (const m of G.npcMiners) known += m.hsc || 0;
+  known += G.retailHsc || 0;
+  if (known > maxOutside + 1 && (G.hsc || 0) > maxOutside) {
+    G.hsc = maxOutside;
   }
 }
+
 
 
 function getFearGreedLabel(fg){
@@ -1479,21 +1507,33 @@ function simulateNPCTrade(hscAmount,isBuy,type){
   }
 }
 
-function retailMassTrade(){
-  const price=getPrice(); if(price<=0) return;
-  const holders=getNetworkHolderCount(); if(holders<1000) return;
-  const fg=G.fearGreed!=null?G.fearGreed:50, volMult=G.volumeMult||1;
-  let buyChance=fg>=70?0.72:fg>=55?0.58:fg>=45?0.48:fg>=30?0.35:0.22;
-  const isBuy=Math.random()<buyChance;
-  const holderScale=Math.log10(Math.max(holders,10));
-  let usd=rand(40,180)*holderScale*volMult*(0.7+Math.abs(fg-50)/50);
-  usd=Math.min(usd, Math.max(20,(G.reserveUSD||0)*0.02));
-  if(usd<5) return;
-  const size=usd/price; if(size<1e-8) return;
-  simulateNPCTrade(size,isBuy,'mass');
-  if(usd>=800&&Math.random()<0.08)
-    addNews(`👥 Retail mass (${fmt(holders,0)} holders) ${isBuy?'bought':'sold'} ≈ ${fmtMoney(usd)}`);
+function getAmmSpotPrice(){
+  // Pure AMM price (no F&G multiplier) — used for trade sizing
+  if (!G || G.reserveHSC <= 0) return 0;
+  return G.reserveUSD / G.reserveHSC;
 }
+function retailMassTrade(){
+  // Retail long-tail: BUY only from pool (never sell from thin air — that minted phantom HSC)
+  const price = getAmmSpotPrice(); if (price <= 0) return;
+  const holders = getNetworkHolderCount(); if (holders < 1000) return;
+  const fg = G.fearGreed != null ? G.fearGreed : 50, volMult = G.volumeMult || 1;
+  // Only buy when not extreme fear
+  if (fg < 28 && Math.random() < 0.7) return;
+  const holderScale = Math.log10(Math.max(holders, 10));
+  let usd = rand(40, 180) * holderScale * volMult * (0.7 + Math.abs(fg - 50) / 50);
+  usd = Math.min(usd, Math.max(20, (G.reserveUSD || 0) * 0.015));
+  if (usd < 5) return;
+  let size = usd / price;
+  size = Math.min(size, Math.max(0, (G.reserveHSC || 0) * 0.08));
+  if (size < 1e-8) return;
+  const res = simulateNPCTrade(size, true, 'mass');
+  if (!res) return;
+  // Track long-tail retail inventory (not a top-holder wallet)
+  G.retailHsc = (G.retailHsc || 0) + (res.received || size);
+  if (usd >= 800 && Math.random() < 0.08)
+    addNews(`👥 Retail mass (${fmt(holders, 0)} holders) bought ≈ ${fmtMoney(usd)}`);
+}
+
 function npcTrade(){
   const fg=G.fearGreed!=null?G.fearGreed:50, price=getPrice(); if(price<=0) return;
   const volMult=G.volumeMult||1;
@@ -1505,8 +1545,10 @@ function npcTrade(){
   let usdBase=isBuy?rand(80,350):rand(60,300);
   usdBase*=volMult;
   if(isBuy&&fg>50) usdBase=Math.max(usdBase,rand(100,280));
-  let size=usdBase/price; if(size<1e-8) return;
+  const spot = getAmmSpotPrice() || price;
+  let size=usdBase/spot; if(size<1e-8) return;
   const holder=pickHolder(false,!isBuy);
+
   if (isBuy) {
     // Cap buy by available pool HSC
     size = Math.min(size, Math.max(0, (G.reserveHSC || 0) * 0.12));
@@ -1551,7 +1593,9 @@ function whaleTrade(){
   if(!isBuy&&(holder.diamondHands||0.7)>0.8&&Math.random()<0.5) isBuy=true;
   let usd=rand(600,5000)+Math.abs(fg-50)/50*rand(500,8000);
   usd*=(G.volumeMult||1);
-  let size=usd/price; if(size<1e-8) return;
+  const spot = getAmmSpotPrice() || price;
+  let size=usd/spot; if(size<1e-8) return;
+
   const top=getTopHolders(); const rank=top.findIndex(t=>t.name===holder.name)+1;
   const rankStr=rank>0?`#${rank} `:'';
   if (isBuy) {
@@ -1690,7 +1734,8 @@ function processMiningTick(isOffline=false){
   G.totalBlocks++;
   maybeRunTreasury();
   processNpcMinerEconomy();
-  if ((G.totalBlocks || 0) % 20 === 0) sanitizeTokenBalances();
+  sanitizeTokenBalances();
+
 
   if (playerActive) {
 
@@ -2430,41 +2475,53 @@ function gameLoop(){
 }
 
 function processOffline(){
-  const now=Date.now();
-  const elapsed=now-(G.lastTick||now);
-  if(elapsed<30000) return;
-  const simTime=Math.min(elapsed, 48*3600000);
-  const ticks=Math.floor(simTime/getBlockTime());
-  if(ticks<=0) return;
-  if(G.miningMode!=='offline'&&getPlayerHashrate()>0){
-    let totalReward=0, totalXP=0, totalElec=0, blocks=0;
-    const stats=getHardwareStats();
-    const elecPerTick=(stats.power/1000)*(getBlockTime()/3600000)*ELEC_RATE*getElecMult()*OFFLINE_ELEC_MULT;
-    const step=Math.max(1, Math.floor(ticks/50));
-    for(let i=0;i<ticks;i+=step){
-      let chance=0;
-      if (G.miningMode === 'solo') chance = getSoloChance();
-      else if (G.miningMode.startsWith('pool-')) {
-        const pid = G.miningMode.replace('pool-', '');
-        const pool = POOLS[pid];
-        chance = getPoolFindChance(pid);
-        if (Math.random() < chance) {
-          const net = getCurrentReward() * (1 - (pool?.fee || 0));
-          totalReward += net * getPoolShare(pid) * step;
-          blocks += step;
-        }
-        chance = 0; // already resolved
-      }
-      if (chance > 0 && Math.random() < chance) {
-        totalReward += getCurrentReward() * step;
-        blocks += step;
-      }
+  const now = Date.now();
+  const elapsed = now - (G.lastTick || now);
+  if (elapsed < 30000) return;
+  const simTime = Math.min(elapsed, 48 * 3600000);
+  const ticks = Math.floor(simTime / getBlockTime());
+  if (ticks <= 0) return;
 
-      totalXP+=(G.miningMode==='solo'?10:1)*step; totalElec+=elecPerTick*step;
-      G.totalBlocks+=step; G.networkMined+=getCurrentReward()*0.95*step;
+  // Exactly 1 block reward minted per offline tick (same as live)
+  let minted = 0;
+  for (let i = 0; i < ticks; i++) {
+    const r = getCurrentReward();
+    minted += r;
+    G.totalBlocks++;
+    // advance reward eras correctly across many ticks
+    G.networkMined = Math.min(MAX_SUPPLY, (G.networkMined || 0) + r);
+  }
+
+  let totalReward = 0, totalXP = 0, totalElec = 0, blocks = 0;
+  if (G.miningMode !== 'offline' && getPlayerHashrate() > 0) {
+    const stats = getHardwareStats();
+    const elecPerTick = (stats.power / 1000) * (getBlockTime() / 3600000) * ELEC_RATE * getElecMult() * OFFLINE_ELEC_MULT;
+    const netH = Math.max(1, getNetworkHashrate());
+    const share = getPlayerHashrate() / netH;
+    // Expected blocks won ≈ ticks * hashrate share (not independent multi-find)
+    const expectedWins = ticks * share;
+    if (G.miningMode === 'solo') {
+      totalReward = expectedWins * getCurrentReward();
+      totalXP = ticks * 10;
+    } else if (G.miningMode.startsWith('pool-')) {
+      const pid = G.miningMode.replace('pool-', '');
+      const pool = POOLS[pid];
+      const poolShare = getPoolShare(pid);
+      totalReward = expectedWins * getCurrentReward() * (1 - (pool?.fee || 0)) * Math.max(poolShare, share);
+      totalXP = ticks * 1;
     }
-    G.hsc+=totalReward; G.totalHscMined+=totalReward; G.xp+=totalXP; G.cash-=totalElec;
-    G.blocksFound+=blocks; G.attempts+=ticks; checkLevelUp();
+    totalElec = elecPerTick * ticks;
+    blocks = expectedWins;
+    // Cap player offline claim so it cannot exceed total minted this session
+    totalReward = Math.min(totalReward, minted * 0.5);
+
+    G.hsc += totalReward;
+    G.totalHscMined += totalReward;
+    G.xp += totalXP;
+    G.cash -= totalElec;
+    G.blocksFound += blocks;
+    G.attempts += ticks;
+    checkLevelUp();
     G.sessionHscMined = (G.sessionHscMined || 0) + totalReward;
     G.sessionBlocks = (G.sessionBlocks || 0) + blocks;
     G.sessionXP = (G.sessionXP || 0) + totalXP;
@@ -2474,14 +2531,16 @@ function processOffline(){
       G.treasuryIntervalUsd = (G.treasuryIntervalUsd || 0) + tre;
       G.treasuryTotalInflow = (G.treasuryTotalInflow || 0) + tre;
     }
-    if(totalReward>0) addNews(`⏱️ Offline: +${fmtHSC(totalReward)} HSC`);
-    G._offlineSummary = `Offline ${(simTime/3600000).toFixed(1)} jam: +${fmtHSC(totalReward)} HSC · ${blocks} block · −${fmtMoney(totalElec)} listrik`;
-  } else {
-    G.totalBlocks+=ticks; G.networkMined+=getCurrentReward()*0.9*ticks;
+    if (totalReward > 0) addNews(`⏱️ Offline: +${fmtHSC(totalReward)} HSC`);
+    G._offlineSummary = `Offline ${(simTime / 3600000).toFixed(1)} jam: +${fmtHSC(totalReward)} HSC · ~${fmt(blocks, 1)} block · −${fmtMoney(totalElec)} listrik`;
   }
-  if(G.networkMined>MAX_SUPPLY) G.networkMined=MAX_SUPPLY;
-  maybeRunTreasury(); G.lastTick=now;
+
+  G.networkMined = Math.min(MAX_SUPPLY, G.networkMined || 0);
+  sanitizeTokenBalances();
+  maybeRunTreasury();
+  G.lastTick = now;
 }
+
 
 
 function init(){
