@@ -57,8 +57,15 @@ th{color:var(--muted);font-weight:600}
 .modal-overlay.show{display:flex}
 .modal{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:24px;max-width:400px;width:90%}
 .negative{color:var(--danger)}
+.tf-buttons{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.tf-buttons button{background:var(--bg3);border:1px solid var(--border);color:var(--muted);padding:4px 10px;border-radius:6px;cursor:pointer;font-size:.75rem}
+.tf-buttons button.active{color:var(--accent);border-color:var(--accent)}
 .chart-container{position:relative;height:260px}
+#candleCanvas{width:100%;height:220px;background:var(--bg3);border-radius:8px}
 footer{text-align:center;padding:20px;color:var(--muted);font-size:.75rem}
+.upgrade-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.upgrade-card{background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:12px;font-size:.8rem}
+.upgrade-card.owned{border-color:var(--accent)}
 @media(max-width:700px){.header-stats{display:none}}
 </style>
 </head>
@@ -72,101 +79,415 @@ footer{text-align:center;padding:20px;color:var(--muted);font-size:.75rem}
       <div class="stat"><span class="label">Price</span><span class="value" id="hdr-price">$0</span></div>
       <div class="stat"><span class="label">Level</span><span class="value" id="hdr-level">1</span></div>
     </div>
+    <input type="text" id="secret-code" placeholder="secret code" style="width:110px;padding:6px 8px;border-radius:6px;border:1px solid var(--border);background:var(--bg3);color:var(--text);font-size:.8rem" autocomplete="off">
+    <button class="btn btn-secondary btn-sm" id="btn-secret">Go</button>
     <button class="btn btn-danger btn-sm" id="btn-reset">Reset</button>
   </div>
 </header>
-
 <nav id="main-nav">
   <button class="active" data-panel="dashboard">Dashboard</button>
   <button data-panel="mining">Mining</button>
   <button data-panel="hardware">Hardware</button>
   <button data-panel="market">Market</button>
+  <button data-panel="upgrades">Upgrades</button>
   <button data-panel="news">News</button>
 </nav>
-
 <main>
   <div class="panel active" id="panel-dashboard">
     <div class="grid">
       <div class="card">
         <h3>⛏️ Your Mining</h3>
-        <div class="big-number" id="dash-hashrate">20 MH/s</div>
-        <div class="sub">Mode: <span id="dash-mode">Offline</span></div>
+        <div class="big-number" id="dash-hashrate">0 MH/s</div>
+        <div class="sub">Power: <span id="dash-power">0 W</span> · Mode: <span id="dash-mode">Offline</span></div>
+        <div class="row" style="margin-top:10px"><span>Block chance</span><span id="dash-chance">0%</span></div>
+        <div class="progress-bar"><div class="fill" id="dash-progress" style="width:0%"></div></div>
+        <div class="sub" style="margin-top:4px">Next block…</div>
       </div>
       <div class="card">
         <h3>📈 Market</h3>
         <div class="big-number" id="dash-price">$0</div>
-        <div class="sub">Fear & Greed: <span id="dash-fg">50</span>/100</div>
+        <div class="sub">Fear & Greed: <span id="dash-fg">50</span>/100 · <span id="dash-sentiment">Neutral</span></div>
+        <div class="progress-bar" style="margin-top:6px"><div class="fill" id="dash-fg-bar" style="width:50%;background:linear-gradient(90deg,#f85149,#d29922,#3fb950)"></div></div>
+        <div class="row" style="margin-top:10px"><span>24h Volume</span><span id="dash-volume">0</span></div>
+        <div class="row"><span>Liquidity HSC</span><span id="dash-liq-hsc">—</span></div>
       </div>
       <div class="card">
         <h3>💰 Portfolio</h3>
         <div class="big-number" id="dash-cash">$2,000</div>
-        <div class="sub">HSC: <span id="dash-hsc">0</span></div>
+        <div class="sub">HSC: <span id="dash-hsc">0</span> · Port: <span id="dash-portfolio">$0</span></div>
+        <div class="row" style="margin-top:10px"><span>Avg Entry</span><span id="dash-avg-entry">—</span></div>
+        <div class="row"><span>Unrealized P/L</span><span id="dash-pnl">$0</span></div>
       </div>
       <div class="card">
         <h3>🌐 Network</h3>
+        <div class="row"><span>Total Mined</span><span id="dash-total-mined">0</span></div>
         <div class="row"><span>Blocks Found</span><span id="dash-blocks-found">0</span></div>
+        <div class="row"><span>Reward</span><span id="dash-reward">105,000</span></div>
+        <div class="row"><span>Next Halving</span><span id="dash-halving">100,000</span></div>
+        <div class="row"><span>Network Hashrate</span><span id="dash-net-hash">—</span></div>
+        <div class="row"><span>Active Miners</span><span id="dash-active-miners">—</span></div>
+        <div class="row"><span>Your Share</span><span id="dash-hash-share">—</span></div>
+        <div class="row"><span>Network Holders</span><span id="dash-holders">—</span></div>
       </div>
     </div>
     <div class="grid" style="margin-top:16px">
       <div class="card">
-        <h3>⛏️ Top Miners (NPC dengan Modal $2,000)</h3>
-        <table><thead><tr><th>#</th><th>Miner</th><th>Hashrate</th><th>HSC</th><th>USD ($)</th></tr></thead><tbody id="miners-table"></tbody></table>
+        <h3>📊 Supply Distribution</h3>
+        <div class="chart-container"><canvas id="supplyPie"></canvas></div>
+        <div class="row"><span>Circulating</span><span id="sup-circ">0</span></div>
+        <div class="row"><span>Burned</span><span id="sup-burned">0</span></div>
+        <div class="row"><span>Mineable left</span><span id="sup-mineable">0</span></div>
+        <div class="row"><span>In LP (HSC)</span><span id="sup-lp-hsc">0</span></div>
+        <div class="row"><span>In LP (USD)</span><span id="sup-lp-usd">$0</span></div>
+        <div class="row"><span>Staked</span><span id="sup-staked">0</span></div>
+      </div>
+      <div class="card">
+        <h3>⛏️ Top 20 Miners</h3>
+        <table><thead><tr><th>#</th><th>Miner</th><th>Hashrate</th><th>Share</th></tr></thead><tbody id="miners-table"></tbody></table>
       </div>
     </div>
   </div>
 
   <div class="panel" id="panel-mining">
-    <div class="card">
-      <h3>Mining Mode</h3>
-      <div class="form-group">
-        <label>Mode</label>
-        <select id="mining-mode">
-          <option value="offline">Offline</option>
-          <option value="solo">Solo Mining</option>
-        </select>
+    <div class="grid">
+      <div class="card">
+        <h3>Mining Mode</h3>
+        <div class="form-group">
+          <label>Mode</label>
+          <select id="mining-mode">
+            <option value="offline">Offline (10% elec)</option>
+            <option value="solo">Solo Mining</option>
+            <option value="pool-alpha">Pool Alpha</option>
+            <option value="pool-beta">Pool Beta</option>
+            <option value="pool-gamma">Pool Gamma</option>
+          </select>
+        </div>
+        <button class="btn btn-sm" id="btn-set-mode" style="width:100%;margin-top:8px">Apply Mode</button>
+        <div class="sub" style="margin-top:10px" id="mining-status-text">Currently Offline</div>
+        <div class="row" style="margin-top:12px"><span>Solo chance</span><span id="solo-chance">—</span></div>
+        <div class="row"><span>Hashrate bonus</span><span id="solo-bonus">—</span></div>
+        <div class="row"><span>Diff penalty</span><span id="solo-diff">—</span></div>
       </div>
-      <button class="btn btn-sm" id="btn-set-mode" style="margin-top:8px">Apply Mode</button>
+      <div class="card">
+        <h3>Pools</h3>
+        <div id="pools-list"></div>
+      </div>
     </div>
   </div>
 
   <div class="panel" id="panel-hardware">
-    <div class="card"><h3>Hardware Toko</h3><p class="sub">Segera hadir.</p></div>
+    <div class="grid">
+      <div class="card">
+        <h3>Owned</h3>
+        <table><thead><tr><th>Type</th><th>Qty</th><th>Hashrate</th><th>Power</th></tr></thead><tbody id="hw-owned"></tbody></table>
+        <div class="row" style="margin-top:10px"><span>Total hashrate</span><span id="hw-hashrate">0</span></div>
+        <div class="row"><span>Capacity</span><span id="hw-cap">0/20</span></div>
+      </div>
+      <div class="card">
+        <h3>Shop</h3>
+        <div id="hw-shop"></div>
+      </div>
+    </div>
   </div>
 
   <div class="panel" id="panel-market">
-    <div class="card"><h3>Market & Trading</h3><p class="sub">Segera hadir.</p></div>
+    <div class="grid">
+      <div class="card">
+        <h3>Trade</h3>
+        <div class="form-group"><label>Action</label>
+          <select id="trade-action"><option value="buy">Buy HSC</option><option value="sell">Sell HSC</option></select>
+        </div>
+        <div class="form-group"><label>Amount (HSC)</label><input type="number" id="trade-amount" value="100" min="0" step="any"></div>
+        <button class="btn" id="btn-trade" style="width:100%">Execute</button>
+        <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
+          <button class="btn btn-secondary btn-sm" onclick="quickTrade('buy',0.25)">Buy 25%</button>
+          <button class="btn btn-secondary btn-sm" onclick="quickTrade('buy',0.5)">Buy 50%</button>
+          <button class="btn btn-secondary btn-sm" onclick="quickTrade('sell',0.25)">Sell 25%</button>
+          <button class="btn btn-secondary btn-sm" onclick="quickTrade('sell',0.5)">Sell 50%</button>
+        </div>
+        <div class="row" style="margin-top:12px"><span>Fee</span><span id="trade-fee">10%</span></div>
+      </div>
+      <div class="card">
+        <h3>AMM Pool</h3>
+        <div class="row"><span>HSC Reserve</span><span id="amm-hsc">—</span></div>
+        <div class="row"><span>USD Reserve</span><span id="amm-usd">—</span></div>
+        <div class="row"><span>Fear & Greed</span><span id="amm-fg">50</span></div>
+        <div class="row"><span>Sentiment</span><span id="amm-sentiment">Neutral</span></div>
+        <div class="row"><span>Price Mult</span><span id="amm-mult">1.00x</span></div>
+        <div class="row"><span>Volume Regime</span><span id="amm-vol-regime">Normal</span></div>
+      </div>
+      <div class="card">
+        <h3>Wallet</h3>
+        <div class="row"><span>Cash</span><span id="wal-cash">$0</span></div>
+        <div class="row"><span>HSC</span><span id="wal-hsc">0</span></div>
+        <div class="row"><span>Burned (global)</span><span id="wal-burned">0</span></div>
+        <div class="row"><span>LP Shares</span><span id="wal-lp-shares">0</span></div>
+        <div class="row"><span>LP Rewards HSC</span><span id="wal-lp-rewards">0</span></div>
+        <div class="row"><span>LP Rewards USD</span><span id="wal-lp-rewards-usd">$0</span></div>
+      </div>
+    </div>
+    <div class="grid" style="margin-top:16px">
+      <div class="card">
+        <h3>💧 HashSwap LP</h3>
+        <div class="sub" style="margin-bottom:8px">Fee 10%: 70% pool · 15% LP · 15% treasury</div>
+        <div class="row"><span>Your LP Shares</span><span id="lp-shares">0</span></div>
+        <div class="row"><span>Your Pool Share</span><span id="lp-pool-share">0%</span></div>
+        <div class="row"><span>NPC LP Share</span><span id="lp-npc-share">0%</span></div>
+        <div class="row"><span>LP Value</span><span id="lp-value">$0</span></div>
+        <div class="row"><span>LP Greed Floor</span><span id="lp-greed-floor">48</span></div>
+        <div class="row"><span>LP Rewards HSC</span><span id="lp-rewards">0</span></div>
+        <div class="row"><span>LP Rewards USD</span><span id="lp-rewards-usd">$0</span></div>
+        <div class="form-group"><label>USD to deposit</label><input type="number" id="lp-usd-amount" value="100" min="1"></div>
+        <div class="sub" id="lp-preview">HSC needed: —</div>
+        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+          <button class="btn btn-sm" id="btn-add-lp">Add LP</button>
+          <button class="btn btn-secondary btn-sm" id="btn-remove-lp">Remove 25%</button>
+          <button class="btn btn-secondary btn-sm" id="btn-remove-all-lp">Remove All</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>🔥 Burn</h3>
+        <div class="row"><span>Total Burned</span><span id="burn-total" class="negative">0</span></div>
+        <div class="row"><span>Burn Rate</span><span>1% volume</span></div>
+      </div>
+    </div>
+    <div class="grid" style="margin-top:16px">
+      <div class="card" style="grid-column:1/-1">
+        <h3>🏦 HashTreasury</h3>
+        <div class="sub" style="margin-bottom:8px">Hardware 100% + 15% trade fee → treasury. Tiap 10.000 block: 45% buyback · 45% LP · 10% dividend. Min $10.</div>
+        <div class="row"><span>Kas interval</span><span id="tre-interval">$0</span></div>
+        <div class="row"><span>Total inflow</span><span id="tre-inflow">$0</span></div>
+        <div class="row"><span>Events</span><span id="tre-events">0</span></div>
+        <div class="row"><span>HSC buyback</span><span id="tre-hsc-bought">0</span></div>
+        <div class="row"><span>Treasury LP Shares</span><span id="tre-lp-shares">0</span></div>
+        <div class="row"><span>Treasury LP HSC</span><span id="tre-lp-hsc">0</span></div>
+        <div class="row"><span>Treasury LP USD</span><span id="tre-lp-usd">$0</span></div>
+        <div class="row"><span>Dividen total</span><span id="tre-div-total">$0</span></div>
+        <div class="row"><span>Dividen kamu</span><span id="tre-div-you">$0</span></div>
+        <div class="row"><span>Blocks to next event</span><span id="tre-next">10,000</span></div>
+      </div>
+    </div>
+    <div class="grid" style="margin-top:16px">
+      <div class="card">
+        <h3>🔒 HashStaking</h3>
+        <div class="row"><span>Your Staked</span><span id="stake-yours">0</span></div>
+        <div class="row"><span>Network Staked</span><span id="stake-network">0</span></div>
+        <div class="row"><span>Rewards USD</span><span id="stake-rewards-usd">$0</span></div>
+        <div class="form-group"><label>Amount HSC</label><input type="number" id="stake-amount" value="1000"></div>
+        <div class="form-group"><label>Lock</label>
+          <select id="stake-tier">
+            <option value="1">1 min — 0.05%</option>
+            <option value="5">5 min — 0.30%</option>
+            <option value="15">15 min — 1.00%</option>
+            <option value="60">60 min — 4.50%</option>
+          </select>
+        </div>
+        <div class="sub" id="stake-preview">Est: —</div>
+        <button class="btn btn-sm" id="btn-stake" style="width:100%;margin-top:8px">Stake</button>
+        <div id="stake-list" style="margin-top:10px"></div>
+      </div>
+      <div class="card">
+        <h3>Staking Tiers</h3>
+        <table><thead><tr><th>Lock</th><th>Reward USD</th></tr></thead>
+        <tbody>
+          <tr><td>1 min</td><td>0.05%</td></tr>
+          <tr><td>5 min</td><td>0.30%</td></tr>
+          <tr><td>15 min</td><td>1.00%</td></tr>
+          <tr><td>60 min</td><td>4.50%</td></tr>
+        </tbody></table>
+      </div>
+    </div>
+    <div class="grid" style="margin-top:16px">
+      <div class="card" style="grid-column:1/-1">
+        <h3>Candlestick (10s · last 20)</h3>
+        <canvas id="candleCanvas"></canvas>
+      </div>
+      <div class="card" style="grid-column:1/-1">
+        <h3>Price History</h3>
+        <div class="tf-buttons" id="tf-buttons">
+          <button data-tf="1m" class="active">1m</button>
+          <button data-tf="10m">10m</button>
+          <button data-tf="1h">1h</button>
+          <button data-tf="1d">1d</button>
+          <button data-tf="10d">10d</button>
+          <button data-tf="100d">100d</button>
+          <button data-tf="1y">1y</button>
+        </div>
+        <div class="chart-container"><canvas id="lineChart"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-upgrades">
+    <div class="card">
+      <div class="row"><span>Level</span><span id="upg-level">1</span></div>
+      <div class="row"><span>XP</span><span id="upg-xp">0 / 2,000</span></div>
+      <div class="progress-bar"><div class="fill" id="upg-xp-bar" style="width:0%"></div></div>
+      <div class="row"><span>Keys</span><span id="upg-keys">0</span></div>
+      <div class="row"><span>Specialization</span><span id="upg-spec">None</span></div>
+    </div>
+    <h3 style="margin:16px 0 10px;color:var(--muted);font-size:.9rem">UPGRADE TREE</h3>
+    <div class="upgrade-grid" id="upgrade-list"></div>
+    <div class="card" style="margin-top:16px">
+      <h3>Final Specialization (all upgrades · 100 keys)</h3>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
+        <button class="btn btn-purple" id="spec-mining" disabled>Mining Master</button>
+        <button class="btn btn-purple" id="spec-trading" disabled>Trading Master</button>
+        <button class="btn btn-purple" id="spec-pool" disabled>Pool Master</button>
+      </div>
+      <table>
+        <tr><td><strong>Mining Master</strong></td><td>+35% hashrate</td></tr>
+        <tr><td><strong>Trading Master</strong></td><td>−2% trade fee</td></tr>
+        <tr><td><strong>Pool Master</strong></td><td>+25% pool effective hashrate</td></tr>
+      </table>
+    </div>
   </div>
 
   <div class="panel" id="panel-news">
+    <div class="card" style="margin-bottom:16px">
+      <h3>🏆 Top 20 HSC Holders</h3>
+      <div class="sub" id="holders-sub" style="margin-bottom:10px">Top whales among network holders</div>
+      <table>
+        <thead><tr><th>#</th><th>Country</th><th>Wallet</th><th>HSC</th><th>Value</th><th>% Supply</th></tr></thead>
+        <tbody id="holders-table"></tbody>
+      </table>
+    </div>
     <div class="card">
       <h3>News Feed</h3>
       <div class="news-feed" id="news-list"></div>
     </div>
   </div>
 </main>
-
 <footer>HASHCOIN Simulator · LocalStorage · Max Supply 21B HSC</footer>
 <div class="toast" id="toast"></div>
 <div class="modal-overlay" id="modal-reset">
   <div class="modal">
     <h3>Reset permanen?</h3>
+    <p class="sub" style="margin:12px 0">Semua progress dihapus.</p>
     <button class="btn btn-danger" id="btn-confirm-reset">Reset</button>
     <button class="btn btn-secondary" onclick="document.getElementById('modal-reset').classList.remove('show')">Batal</button>
   </div>
 </div>
+<div class="modal-overlay" id="modal-gameover"><div class="modal"><h3>Bankrupt</h3><p class="sub">Cash habis.</p><button class="btn" onclick="resetGame()">New Game</button></div></div>
+<div class="modal-overlay" id="modal-win"><div class="modal"><h3>🏆 Supply Mined!</h3><button class="btn" onclick="resetGame()">New Game</button></div></div>
 
 <script>
 const MAX_SUPPLY = 21000000000;
-const GENESIS_HSC = MAX_SUPPLY * 0.02;
-const GENESIS_USD = 100000;
-const MINER_NAMES = ['RigAlpha','HashForge','NonceKing','SiliconBay','WattFarm','CoolingNest','BlockDrill','GigaRig','VoltMine','ShardNode'];
+const GENESIS_HSC = MAX_SUPPLY * 0.05;
+const MINEABLE_SUPPLY = MAX_SUPPLY * 0.95;
+const GENESIS_USD = 200000;
+const BLOCK_TIME = 10000;
+const HALVING_INTERVAL = 100000;
+const INITIAL_REWARD = 105000;
+const BASE_SOLO_CHANCE = 0.20;
+const LUCK_RANGE = 0.03;
+const XP_PER_LEVEL = 2000;
+const ELEC_RATE = 0.10;
+const OFFLINE_ELEC_MULT = 0.10;
+const TRADE_FEE = 0.10;
+const POOL_FEE_SHARE = 0.70;
+const LP_FEE_SHARE = 0.15;
+const TREASURY_FEE_SHARE = 0.15;
+const TREASURY_INTERVAL_BLOCKS = 10000;
+const TREASURY_MIN_USD = 10;
+const BURN_RATE = 0.01;
+const LP_REWARD_USD_PCT = 0.60;
+const LP_REWARD_HSC_PCT = 0.40;
+
+const HOLDER_PROFILES = [
+  { name:'SatoshiVault', cc:'JP', flag:'🇯🇵' },
+  { name:'HashWhale_01', cc:'US', flag:'🇺🇸' },
+  { name:'BlockBaron', cc:'GB', flag:'🇬🇧' },
+  { name:'CryptoNest', cc:'SG', flag:'🇸🇬' },
+  { name:'MineLord', cc:'CN', flag:'🇨🇳' },
+  { name:'TokenTitan', cc:'KR', flag:'🇰🇷' },
+  { name:'ChainGhost', cc:'DE', flag:'🇩🇪' },
+  { name:'GoldNonce', cc:'CH', flag:'🇨🇭' },
+  { name:'BitOracle', cc:'AE', flag:'🇦🇪' },
+  { name:'ForgeKing', cc:'ID', flag:'🇮🇩' },
+  { name:'AlphaDrift', cc:'AU', flag:'🇦🇺' },
+  { name:'SilentPool', cc:'CA', flag:'🇨🇦' },
+  { name:'NovaMiner', cc:'BR', flag:'🇧🇷' },
+  { name:'EchoLedger', cc:'IN', flag:'🇮🇳' },
+  { name:'PrimeHash', cc:'NL', flag:'🇳🇱' },
+  { name:'VoidReserve', cc:'SE', flag:'🇸🇪' },
+  { name:'IronBlock', cc:'RU', flag:'🇷🇺' },
+  { name:'QuantumBag', cc:'FR', flag:'🇫🇷' },
+  { name:'LegacyNode', cc:'HK', flag:'🇭🇰' },
+  { name:'ApexYield', cc:'VN', flag:'🇻🇳' }
+];
+function formatHolderName(h){
+  if(!h) return 'Unknown';
+  if(h.isPlayer) return 'You ★';
+  return (h.flag&&h.cc) ? `${h.flag} ${h.cc} ${h.name}` : h.name;
+}
+
+const HARDWARE = [
+  { id:'metal', name:'Metal Miner', price:200, hashrate:20, power:100 },
+  { id:'bronze', name:'Bronze Miner', price:500, hashrate:60, power:250 },
+  { id:'silver', name:'Silver Miner', price:900, hashrate:160, power:500 },
+  { id:'gold', name:'Gold Miner', price:1700, hashrate:720, power:1750 },
+  { id:'diamond', name:'Diamond Miner', price:2900, hashrate:6400, power:12750 }
+];
+const POOLS = {
+  alpha:{ name:'Pool Alpha', fee:0.02, baseHash:400 },
+  beta:{ name:'Pool Beta', fee:0.015, baseHash:700 },
+  gamma:{ name:'Pool Gamma', fee:0.01, baseHash:1200 }
+};
+const STAKE_TIERS = {
+  1:{ min:1, ms:60000, rate:0.0005 },
+  5:{ min:5, ms:300000, rate:0.003 },
+  15:{ min:15, ms:900000, rate:0.01 },
+  60:{ min:60, ms:3600000, rate:0.045 }
+};
+const UPGRADE_DEFS = [
+  { id:'hash1', name:'Overclock I', cost:1, type:'hash', value:0.10, req:[] },
+  { id:'hash2', name:'Overclock II', cost:2, type:'hash', value:0.15, req:['hash1'] },
+  { id:'hash3', name:'Overclock III', cost:3, type:'hash', value:0.20, req:['hash2'] },
+  { id:'cap1', name:'Rack Expand I', cost:1, type:'cap', value:10, req:[] },
+  { id:'cap2', name:'Rack Expand II', cost:2, type:'cap', value:15, req:['cap1'] },
+  { id:'cap3', name:'Rack Expand III', cost:3, type:'cap', value:25, req:['cap2'] },
+  { id:'elec1', name:'Cooling I', cost:1, type:'elec', value:0.10, req:[] },
+  { id:'elec2', name:'Cooling II', cost:2, type:'elec', value:0.15, req:['elec1'] },
+  { id:'fee1', name:'DEX Rebate I', cost:2, type:'fee', value:0.01, req:[] },
+  { id:'fee2', name:'DEX Rebate II', cost:3, type:'fee', value:0.015, req:['fee1'] },
+  { id:'luck1', name:'Lucky Nonce', cost:2, type:'luck', value:0.02, req:[] },
+  { id:'xp1', name:'Mentor', cost:2, type:'xp', value:0.25, req:[] }
+];
+const MINER_NAMES = ['RigAlpha','HashForge','NonceKing','SiliconBay','WattFarm','CoolingNest','BlockDrill','GigaRig','VoltMine','ShardNode','DeepHash','RackRunner','BitFurnace','CoreVault','PowerHive','MineStorm','ChipLegion','DataCrusher','TerraHash','OrbitRig','NeonMiner','AshPool','IronWatt','FluxBench','PrimeRig','ShadowASIC','LumenFarm','HexaNode','TitanCool','ZephyrMine','ApexRack','BoltHash','CrystalRig','DuneMiner','EchoASIC','FrostWatt','GraniteNode','HyperFarm','IonBench','JadeHash'];
 
 let G = null;
+let lineChartInstance = null;
+let supplyPieInstance = null;
+let currentTF = '1m';
+let lastBlockTime = Date.now();
+let lastRetail = Date.now();
+let lastMiner = Date.now();
+let lastWhale = Date.now();
+let lastUI = Date.now();
+let lastSaveAuto = Date.now();
 
-function fmt(n,dec=2){ return Number(n).toFixed(dec); }
-function fmtHSC(n){ return Number(n||0).toLocaleString('en-US', {maximumFractionDigits:5}); }
-function fmtMoney(n){ return '$'+Number(n||0).toLocaleString('en-US', {maximumFractionDigits:2}); }
-function getPrice(){ return G && G.reserveHSC > 0 ? G.reserveUSD / G.reserveHSC : 1; }
+function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
+function rand(a,b){ return a + Math.random()*(b-a); }
+function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+function fmt(n,dec=2){
+  if(n>=1e9) return (n/1e9).toFixed(3)+'B';
+  if(n>=1e6) return (n/1e6).toFixed(3)+'M';
+  if(n>=1e3) return (n/1e3).toFixed(2)+'K';
+  return Number(n).toFixed(dec);
+}
+function fmtMoney(n){
+  if(Math.abs(n)>=1e9) return '$'+(n/1e9).toFixed(3)+'B';
+  if(Math.abs(n)>=1e6) return '$'+(n/1e6).toFixed(3)+'M';
+  if(Math.abs(n)>=1e3) return '$'+(n/1e3).toFixed(2)+'K';
+  return '$'+Number(n).toFixed(2);
+}
+function fmtHSC(n){
+  if(n>=1e9) return (n/1e9).toFixed(4)+'B';
+  if(n>=1e6) return (n/1e6).toFixed(3)+'M';
+  if(n>=1e3) return (n/1e3).toFixed(2)+'K';
+  return Number(n).toFixed(2);
+}
 
 function defaultState(){
   return {
@@ -174,110 +495,1062 @@ function defaultState(){
     hardware:{ metal:1, bronze:0, silver:0, gold:0, diamond:0 },
     capacityBase:20, miningMode:'offline',
     blocksFound:0, attempts:0, totalHscMined:0,
+    totalBought:0, totalSold:0, realizedPnL:0, avgEntry:0, totalCostBasis:0,
+    totalBlocks:0, networkMined:GENESIS_HSC,
     reserveHSC:GENESIS_HSC, reserveUSD:GENESIS_USD,
-    fearGreed:50, prevPrice:1,
-    lpShares:0, totalLpShares:0, totalBurned:0,
-    stakes:[], totalStakedHSC:0, npcMiners:null,
-    news:[], gameOver:false, won:false
+    holders:null, confidence:50, fearGreed:50, prevPrice:0, priceMomentum:0,
+    volume24h:0, volumeResetAt:Date.now()+86400000, volumeMult:1,
+    lpShares:0, npcLpShares:0, totalLpShares:0, totalBurned:0,
+    lpRewardsEarned:0, lpRewardsEarnedUsd:0, lastNpcLp:0,
+    stakes:[], totalStakedHSC:0, stakeRewardsUsd:0, lastNpcStake:0,
+    diamondHandCheat:false, needForSpeed:false, npcMiners:null,
+    treasuryIntervalUsd:0, treasuryTotalInflow:0, treasuryLpShares:0,
+    treasuryLpHsc:0, treasuryLpUsd:0, treasuryDividendsPaid:0,
+    treasuryPlayerDividends:0, treasuryEvents:0, treasuryHscBought:0, lastTreasuryBlock:0,
+    npcHardwareCount:0, // total hardware units bought by NPC (cap 2000)
+    priceTicks:[], candles:[], currentCandle:null,
+
+    unlocked:{}, specialization:null,
+    lastTick:Date.now(), lastSave:Date.now(),
+    sessionElec:0, sessionXP:0, news:[], gameOver:false, won:false
   };
 }
 
+function getHardwareStats(){
+  let hash=0, power=0, count=0;
+  for(const h of HARDWARE){
+    const q = G.hardware[h.id]||0;
+    hash += q*h.hashrate; power += q*h.power; count += q;
+  }
+  let mult = 1;
+  for(const u of UPGRADE_DEFS) if(G.unlocked[u.id]&&u.type==='hash') mult += u.value;
+  if(G.specialization==='mining') mult += 0.35;
+  return { hashrate:hash*mult, power, count };
+}
+function getPlayerHashrate(){ return getHardwareStats().hashrate; }
+function getCapacity(){
+  let c = G.capacityBase;
+  for(const u of UPGRADE_DEFS) if(G.unlocked[u.id]&&u.type==='cap') c += u.value;
+  return c;
+}
+function getElecMult(){
+  let m = 1;
+  for(const u of UPGRADE_DEFS) if(G.unlocked[u.id]&&u.type==='elec') m -= u.value;
+  return Math.max(0.5, m);
+}
+function getTradeFee(){
+  let fee = TRADE_FEE;
+  for(const u of UPGRADE_DEFS) if(G.unlocked[u.id]&&u.type==='fee') fee -= u.value;
+  if(G.specialization==='trading') fee -= 0.02;
+  return Math.max(0.005, fee);
+}
+function getCurrentReward(){
+  return INITIAL_REWARD / Math.pow(2, Math.floor(G.totalBlocks/HALVING_INTERVAL));
+}
+function getBlockTime(){ return G.needForSpeed ? 1000 : BLOCK_TIME; }
+
 function initNpcMiners(){
-  return MINER_NAMES.map(name => ({
-    name, hashrate: 20, active: true, hardwareCount: 1, poolId: null, hsc: 0, usd: 2000, stakedHSC: 0
+  return MINER_NAMES.map((name,i)=>({
+    name, hashrate:15+Math.pow(40-i,1.4)*rand(0.8,1.4), active:true
   }));
 }
-
 function ensureNpcMiners(){
-  if (!G.npcMiners) {
-    G.npcMiners = initNpcMiners();
-  } else {
-    G.npcMiners.forEach(npc => {
-      if (npc.usd === undefined) npc.usd = 2000;
+  if(!G.npcMiners||G.npcMiners.length<10) G.npcMiners = initNpcMiners();
+}
+const NPC_HARDWARE_CAP = 2000; // max total hardware units all NPC miners may own
+
+function growNpcMiners(){
+  ensureNpcMiners();
+  for (let i = 0; i < 1 + Math.floor(Math.random() * 2); i++) {
+    const m = pick(G.npcMiners.filter(x => x.active));
+    if (!m) continue;
+    m.hashrate *= rand(1.0003, 1.002);
+  }
+}
+
+// NPC buy hardware → hashrate naik + harga ke treasury. Total unit dibatasi 2000.
+function npcBuyHardware(){
+  ensureNpcMiners();
+  if ((G.npcHardwareCount || 0) >= NPC_HARDWARE_CAP) return;
+  const n = 1 + (Math.random() < 0.35 ? 1 : 0);
+  for (let i = 0; i < n; i++) {
+    if ((G.npcHardwareCount || 0) >= NPC_HARDWARE_CAP) break;
+    const candidates = G.npcMiners.filter(m => m.active);
+    if (!candidates.length) break;
+    candidates.sort((a, b) => a.hashrate - b.hashrate);
+    const pool = candidates.slice(0, Math.max(8, Math.floor(candidates.length * 0.6)));
+    const m = pick(pool);
+    let opts;
+    if (m.hashrate < 80) opts = HARDWARE.filter(h => h.id === 'metal' || h.id === 'bronze');
+    else if (m.hashrate < 400) opts = HARDWARE.filter(h => h.id === 'bronze' || h.id === 'silver');
+    else if (m.hashrate < 2000) opts = HARDWARE.filter(h => h.id === 'silver' || h.id === 'gold');
+    else opts = HARDWARE.filter(h => h.id === 'gold' || h.id === 'diamond');
+    const h = pick(opts);
+    G.npcHardwareCount = (G.npcHardwareCount || 0) + 1;
+    G.treasuryIntervalUsd = (G.treasuryIntervalUsd || 0) + h.price;
+    G.treasuryTotalInflow = (G.treasuryTotalInflow || 0) + h.price;
+    m.hashrate += h.hashrate * rand(0.9, 1.05);
+    if (Math.random() < 0.04) {
+      addNews(`🖥️ NPC miner ${m.name} bought ${h.name} (${G.npcHardwareCount}/${NPC_HARDWARE_CAP}) → treasury ${fmtMoney(h.price)}`);
+    }
+  }
+}
+
+
+
+function getNpcMinerHashrate(){ ensureNpcMiners(); return G.npcMiners.reduce((s,m)=>s+(m.active?m.hashrate:0),0); }
+function getActiveMinerCount(){ ensureNpcMiners(); return G.npcMiners.filter(m=>m.active).length + (getPlayerHashrate()>0?1:0); }
+function getNetworkHashrate(){ return getPlayerHashrate()+getNpcMinerHashrate(); }
+function getMinerLeaderboard(){
+  ensureNpcMiners();
+  const list = G.npcMiners.map(m=>({name:m.name,hashrate:m.active?m.hashrate:0,isPlayer:false}));
+  list.push({name:'You',hashrate:getPlayerHashrate(),isPlayer:true});
+  list.sort((a,b)=>b.hashrate-a.hashrate);
+  return list.slice(0,20);
+}
+
+function getPrice(){
+  if(G.reserveHSC<=0) return 0;
+  const base = G.reserveUSD/G.reserveHSC;
+  const fg = G.fearGreed!=null?G.fearGreed:50;
+  return base * (0.85 + (fg/100)*0.33);
+}
+function getSupplyBreakdown(){
+  const mined=G.networkMined||0, burned=G.totalBurned||0, lp=G.reserveHSC||0, staked=G.totalStakedHSC||0;
+  const mineable=Math.max(0,MAX_SUPPLY-mined);
+  let circ=mined-burned-lp-staked; if(circ<0) circ=0;
+  return {circ,burned,mineable,lp,staked,lpUsd:G.reserveUSD||0,mined};
+}
+
+function initHolders(){
+  return HOLDER_PROFILES.map((p,i)=>({
+    name:p.name, cc:p.cc, flag:p.flag, hsc:0, stakedHSC:0, lpShares:0, stakeUnlocks:[],
+    diamondHands:clamp(0.55+(20-i)/20*0.35+rand(-0.05,0.05),0.4,0.95), isPlayer:false
+  }));
+}
+function ensureHolders(){
+  if(!G.holders||G.holders.length<20) G.holders=initHolders();
+  else {
+    G.holders.forEach((h,i)=>{
+      if(h.diamondHands==null) h.diamondHands=rand(0.5,0.9);
+      if(!h.cc||!h.flag){ const p=HOLDER_PROFILES.find(x=>x.name===h.name)||HOLDER_PROFILES[i]; if(p){h.cc=p.cc;h.flag=p.flag;} }
     });
   }
 }
-
-function saveGame(){
-  if(!G) return;
-  localStorage.setItem('hashcoin_save_v1', JSON.stringify(G));
+function getNetworkHolderCount(){
+  const fg=G.fearGreed!=null?G.fearGreed:50;
+  const base=(fg/80)*8e9;
+  const jitter=1+Math.sin((G.totalBlocks||0)/17)*0.002;
+  return Math.max(20, Math.floor(base*jitter));
 }
-
-function loadGame(){
-  const saved = localStorage.getItem('hashcoin_save_v1');
-  if(saved){
-    try { G = JSON.parse(saved); } catch(e){ G = defaultState(); }
-  } else {
-    G = defaultState();
+function syncWhaleHolders(){
+  ensureHolders();
+  const circ=getSupplyBreakdown().circ;
+  const playerH=Math.max(0,G.hsc||0);
+  const external=Math.max(0,circ-playerH);
+  if(external<1){ for(const h of G.holders){ h.hsc=Math.max(0,h.hsc*0.5); if(h.hsc<1e-6)h.hsc=0; } return; }
+  const fg=G.fearGreed!=null?G.fearGreed:50;
+  const whalePool=external*clamp(0.50+(fg/100)*0.25,0.50,0.75);
+  let totalW=0; const weights=[];
+  for(let i=0;i<20;i++){ const w=1/Math.pow(i+1,1.15); weights.push(w); totalW+=w; }
+  for(let i=0;i<20;i++){
+    const target=(weights[i]/totalW)*whalePool;
+    G.holders[i].hsc=(G.holders[i].hsc||0)*0.2+target*0.8;
+    if(G.holders[i].hsc<1e-8) G.holders[i].hsc=0;
   }
-  ensureNpcMiners();
+}
+function getTopHolders(){
+  ensureHolders(); syncWhaleHolders();
+  const list=G.holders.filter(h=>(h.hsc||0)>0).map(h=>({...h}));
+  if((G.hsc||0)>0) list.push({name:'You',hsc:G.hsc,isPlayer:true,diamondHands:1});
+  list.sort((a,b)=>b.hsc-a.hsc);
+  return list.slice(0,20);
+}
+function holderLiquid(h){ return Math.max(0,(h.hsc||0)-(h.stakedHSC||0)); }
+function pickHolder(preferWhale=false, forSell=false){
+  ensureHolders();
+  let c=G.holders.filter(h=>forSell?holderLiquid(h)>100:true);
+  if(!c.length) c=G.holders;
+  if(preferWhale){ return pick([...c].sort((a,b)=>b.hsc-a.hsc).slice(0,8)); }
+  let sum=0; for(const h of c) sum+=Math.sqrt(Math.max(h.hsc,1));
+  let r=Math.random()*sum;
+  for(const h of c){ r-=Math.sqrt(Math.max(h.hsc,1)); if(r<=0) return h; }
+  return c[0];
+}
+function applyHolderTrade(holder, amt, isBuy){
+  if(!holder||holder.isPlayer) return 0;
+  if(isBuy){ holder.hsc+=amt; return amt; }
+  const liquid=holderLiquid(holder);
+  const dh=holder.diamondHands||0.7;
+  const maxFrac=0.18*(1-dh)+0.03;
+  let sell=Math.min(amt, liquid*maxFrac, Math.max(0, liquid-liquid*dh*0.35));
+  if(sell<liquid*0.001) sell=0;
+  holder.hsc=Math.max(0,holder.hsc-sell);
+  return sell;
 }
 
-function toast(msg, type='success'){
-  const el = document.getElementById('toast');
-  if(!el) return;
-  el.textContent = msg;
-  el.className = `toast show ${type}`;
-  setTimeout(()=> el.classList.remove('show'), 3000);
+function getFearGreedLabel(fg){
+  if(fg>=80) return 'Extreme Greed'; if(fg>=60) return 'Greed';
+  if(fg>=45) return 'Neutral'; if(fg>=25) return 'Fear'; return 'Extreme Fear';
 }
+function getVolumeRegime(fg){
+  if(fg>=80||fg<=20) return {label:'Frenzy', mult:rand(1.8,3.2)};
+  if(fg>=65||fg<=35) return {label:'Elevated', mult:rand(1.2,2.0)};
+  if(fg>=48&&fg<=52) return {label:'Quiet', mult:rand(0.3,0.7)};
+  return {label:'Normal', mult:rand(0.7,1.3)};
+}
+function getLpGreedFloor(){
+  const usd=G.reserveUSD||0;
+  if(usd<=0&&(G.totalLpShares||0)<=0) return 0;
+  const playerLp=(G.lpShares||0)>0;
+  const beyond=usd>GENESIS_USD*1.5;
+  if(usd>1e10) return 80; if(usd>1e9) return 75; if(usd>1e8) return 68;
+  if(usd>1e7) return 60; if(usd>1e6||playerLp||beyond) return 55; return 48;
+}
+function updateFearGreed(){
+  if(!G) return;
+  const price=getPrice();
+  if(!G.prevPrice||G.prevPrice<=0){ G.prevPrice=price; return; }
+  const change=(price-G.prevPrice)/G.prevPrice;
+  G.priceMomentum=clamp((G.priceMomentum||0)*0.85+change*15,-25,25);
+  let target=50+G.priceMomentum*2.2+(Math.random()-0.5)*8;
+  target=target*0.7+(G.confidence||50)*0.3;
+  target=clamp(target,0,100);
+  const lpFloor=getLpGreedFloor();
+  if(lpFloor>0) target=Math.max(target,lpFloor);
+  const speed=0.08+Math.abs(change)*2;
+  G.fearGreed=clamp((G.fearGreed||50)*(1-speed)+target*speed,0,100);
+  if(lpFloor>0&&G.fearGreed<lpFloor) G.fearGreed=G.fearGreed*0.7+lpFloor*0.3;
+  if(G.diamondHandCheat){ G.fearGreed=100; G.confidence=100; }
+  G.confidence=clamp(G.confidence*0.9+G.fearGreed*0.1,0,100);
+  G.prevPrice=price;
+  const regime=getVolumeRegime(G.fearGreed);
+  G.volumeMult=regime.mult; G._volRegimeLabel=regime.label;
+}
+
+function getSoloChance(){
+  const playerH=getPlayerHashrate(), netH=getNetworkHashrate();
+  const bonus=Math.min(0.45,(playerH/(netH+playerH))*0.7);
+  const diff=Math.min(0.35,(netH/5000)*0.15);
+  return clamp(BASE_SOLO_CHANCE+bonus-diff,0.02,0.85);
+}
+function getPoolShare(poolId){
+  const p=POOLS[poolId]; if(!p) return 0;
+  const playerH=getPlayerHashrate();
+  let poolTotal=p.baseHash;
+  if(G.miningMode==='pool-'+poolId) poolTotal+=playerH;
+  if(G.specialization==='pool'&&G.miningMode==='pool-'+poolId) poolTotal*=1.25;
+  return playerH/poolTotal;
+}
+
+function creditTradeFee(feeAmount){
+  if(!feeAmount||feeAmount<=0) return {pool:0,lp:0,treasury:0};
+  const pool=feeAmount*POOL_FEE_SHARE, lp=feeAmount*LP_FEE_SHARE, treasury=feeAmount*TREASURY_FEE_SHARE;
+  G.treasuryIntervalUsd=(G.treasuryIntervalUsd||0)+treasury;
+  G.treasuryTotalInflow=(G.treasuryTotalInflow||0)+treasury;
+  return {pool,lp,treasury};
+}
+function applyBurnAndLpRewards(hscVolume, feeUsd){
+  G.totalBurned=(G.totalBurned||0)+hscVolume*BURN_RATE;
+  if(feeUsd>0&&G.totalLpShares>0&&G.lpShares>0){
+    const price=getPrice();
+    const playerShare=G.lpShares/G.totalLpShares;
+    const playerFee=feeUsd*LP_FEE_SHARE*playerShare;
+    const usdReward=playerFee*LP_REWARD_USD_PCT;
+    if(usdReward>0){ G.cash+=usdReward; G.lpRewardsEarnedUsd=(G.lpRewardsEarnedUsd||0)+usdReward; }
+    if(price>0){
+      const hscReward=(playerFee*LP_REWARD_HSC_PCT)/price;
+      if(hscReward>0){ G.hsc+=hscReward; G.lpRewardsEarned=(G.lpRewardsEarned||0)+hscReward; }
+    }
+  }
+}
+function applyAMMTrade(hscAmount, isBuy){
+  const fee=getTradeFee();
+  if(hscAmount<=0) return null;
+  if(isBuy){
+    const k=G.reserveHSC*G.reserveUSD;
+    const burnAmt=hscAmount*BURN_RATE;
+    const poolOut=hscAmount+burnAmt;
+    const newHSC=G.reserveHSC-poolOut;
+    if(newHSC<=0.0001) return null;
+    const newUSD=k/newHSC;
+    const usdNeeded=newUSD-G.reserveUSD;
+    const feeAmount=usdNeeded*fee;
+    const totalUSD=usdNeeded+feeAmount;
+    if(G.cash<totalUSD) return null;
+    G.cash-=totalUSD; G.hsc+=hscAmount; G.reserveHSC=newHSC;
+    const parts=creditTradeFee(feeAmount);
+    G.reserveUSD+=usdNeeded+parts.pool;
+    G.totalCostBasis+=totalUSD; G.totalBought+=hscAmount;
+    if(G.hsc>0) G.avgEntry=G.totalCostBasis/G.hsc;
+    G.volume24h+=hscAmount;
+    applyBurnAndLpRewards(hscAmount,feeAmount);
+    recordPrice();
+    return {paid:totalUSD, received:hscAmount, fee:feeAmount};
+  } else {
+    if(G.hsc<hscAmount) return null;
+    const burnAmt=hscAmount*BURN_RATE;
+    const toPool=hscAmount-burnAmt;
+    const k=G.reserveHSC*G.reserveUSD;
+    const newHSC=G.reserveHSC+toPool;
+    const newUSD=k/newHSC;
+    const usdOut=G.reserveUSD-newUSD;
+    const feeAmount=usdOut*fee;
+    const netUSD=usdOut-feeAmount;
+    G.hsc-=hscAmount; G.cash+=netUSD; G.reserveHSC=newHSC;
+    const parts=creditTradeFee(feeAmount);
+    G.reserveUSD=newUSD+parts.pool;
+    const cost=(G.avgEntry||0)*hscAmount;
+    G.realizedPnL+=netUSD-cost;
+    G.totalCostBasis=Math.max(0,G.totalCostBasis-cost);
+    G.totalSold+=hscAmount;
+    if(G.hsc<=0){ G.avgEntry=0; G.totalCostBasis=0; }
+    else G.avgEntry=G.totalCostBasis/G.hsc;
+    G.volume24h+=hscAmount;
+    applyBurnAndLpRewards(hscAmount,feeAmount);
+    recordPrice();
+    return {paid:hscAmount, received:netUSD, fee:feeAmount};
+  }
+}
+
+function treasuryBuyHSC(usdAmount){
+  if(usdAmount<=0||G.reserveHSC<=1||G.reserveUSD<=0) return 0;
+  const k=G.reserveHSC*G.reserveUSD;
+  const newUSD=G.reserveUSD+usdAmount;
+  const newHSC=k/newUSD;
+  if(newHSC<=0.001) return 0;
+  const hscOut=G.reserveHSC-newHSC;
+  if(hscOut<=0) return 0;
+  G.reserveUSD=newUSD; G.reserveHSC=newHSC;
+  return hscOut;
+}
+function treasuryAddLp(usd,hsc){
+  if(usd<=0||hsc<=0) return 0;
+  let shares;
+  if((G.totalLpShares||0)<=0||G.reserveUSD<=0) shares=Math.sqrt(usd*hsc);
+  else shares=(usd/G.reserveUSD)*G.totalLpShares;
+  G.reserveUSD+=usd; G.reserveHSC+=hsc;
+  G.treasuryLpShares=(G.treasuryLpShares||0)+shares;
+  G.totalLpShares=(G.totalLpShares||0)+shares;
+  G.treasuryLpUsd=(G.treasuryLpUsd||0)+usd;
+  G.treasuryLpHsc=(G.treasuryLpHsc||0)+hsc;
+  return shares;
+}
+function distributeTreasuryDividend(usdAmount){
+  if(usdAmount<=0) return;
+  ensureHolders();
+  let totalHsc=Math.max(0,G.hsc||0);
+  for(const h of G.holders) totalHsc+=Math.max(0,h.hsc||0);
+  G.treasuryDividendsPaid=(G.treasuryDividendsPaid||0)+usdAmount;
+  if(totalHsc<=0) return;
+  const playerCut=usdAmount*((G.hsc||0)/totalHsc);
+  if(playerCut>0){ G.cash+=playerCut; G.treasuryPlayerDividends=(G.treasuryPlayerDividends||0)+playerCut; }
+}
+function processHashTreasury(){
+  const budget=G.treasuryIntervalUsd||0;
+  if(budget<TREASURY_MIN_USD) return false;
+  const buybackUsd=budget*0.45, lpUsd=budget*0.45, divUsd=budget*0.10;
+  const hscBought=treasuryBuyHSC(buybackUsd);
+  G.treasuryHscBought=(G.treasuryHscBought||0)+hscBought;
+  if(hscBought>0&&lpUsd>0) treasuryAddLp(lpUsd,hscBought);
+  else { addNews('🏦 HashTreasury: buyback gagal. Kas ditahan.'); return false; }
+  distributeTreasuryDividend(divUsd);
+  G.treasuryIntervalUsd=0;
+  G.treasuryEvents=(G.treasuryEvents||0)+1;
+  addNews(`🏦 HashTreasury #${G.treasuryEvents}: buyback ${fmtHSC(hscBought)} · LP +${fmtMoney(lpUsd)} · div ${fmtMoney(divUsd)}`);
+  recordPrice();
+  return true;
+}
+function maybeRunTreasury(){
+  const blocks=G.totalBlocks||0;
+  while((G.lastTreasuryBlock||0)+TREASURY_INTERVAL_BLOCKS<=blocks){
+    G.lastTreasuryBlock=(G.lastTreasuryBlock||0)+TREASURY_INTERVAL_BLOCKS;
+    processHashTreasury();
+  }
+}
+
+function simulateNPCTrade(hscAmount,isBuy,type){
+  const fee=TRADE_FEE;
+  if(hscAmount<=0||!G) return;
+  if(isBuy&&hscAmount>=G.reserveHSC*0.5) hscAmount=Math.max(0.01,G.reserveHSC*0.15);
+  if(isBuy){
+    const burnAmt=hscAmount*BURN_RATE, poolOut=hscAmount+burnAmt;
+    if(poolOut<0.001||G.reserveHSC<=poolOut+0.001) return;
+    const k=G.reserveHSC*G.reserveUSD, newHSC=G.reserveHSC-poolOut;
+    if(newHSC<=0.0001) return;
+    const newUSD=k/newHSC, usdIn=newUSD-G.reserveUSD, feeAmount=usdIn*fee;
+    G.reserveHSC=newHSC;
+    const parts=creditTradeFee(feeAmount);
+    G.reserveUSD=newUSD+parts.pool;
+    G.volume24h+=hscAmount;
+    applyBurnAndLpRewards(hscAmount,feeAmount);
+  } else {
+    const burnAmt=hscAmount*BURN_RATE, toPool=hscAmount-burnAmt;
+    const k=G.reserveHSC*G.reserveUSD, newHSC=G.reserveHSC+toPool, newUSD=k/newHSC;
+    const usdOut=G.reserveUSD-newUSD, feeAmount=Math.max(0,usdOut)*fee;
+    G.reserveHSC=newHSC;
+    const parts=creditTradeFee(feeAmount);
+    G.reserveUSD=newUSD+parts.pool;
+    G.volume24h+=hscAmount;
+    applyBurnAndLpRewards(hscAmount,feeAmount);
+  }
+  recordPrice();
+}
+function retailMassTrade(){
+  const price=getPrice(); if(price<=0) return;
+  const holders=getNetworkHolderCount(); if(holders<1000) return;
+  const fg=G.fearGreed!=null?G.fearGreed:50, volMult=G.volumeMult||1;
+  let buyChance=fg>=70?0.72:fg>=55?0.58:fg>=45?0.48:fg>=30?0.35:0.22;
+  const isBuy=Math.random()<buyChance;
+  const holderScale=Math.log10(Math.max(holders,10));
+  let usd=rand(40,180)*holderScale*volMult*(0.7+Math.abs(fg-50)/50);
+  usd=Math.min(usd, Math.max(20,(G.reserveUSD||0)*0.02));
+  if(usd<5) return;
+  const size=usd/price; if(size<1e-8) return;
+  simulateNPCTrade(size,isBuy,'mass');
+  if(usd>=800&&Math.random()<0.08)
+    addNews(`👥 Retail mass (${fmt(holders,0)} holders) ${isBuy?'bought':'sold'} ≈ ${fmtMoney(usd)}`);
+}
+function npcTrade(){
+  const fg=G.fearGreed!=null?G.fearGreed:50, price=getPrice(); if(price<=0) return;
+  const volMult=G.volumeMult||1;
+  if(Math.random()>Math.min(1,0.35+volMult*0.25)) return;
+  let buyChance=fg>=75?0.78:fg>=55?0.55+(fg-55)*0.01:fg>=45?0.42:fg>=25?0.28:0.12;
+  ensureHolders();
+  if(G.holders.reduce((s,h)=>s+holderLiquid(h),0)<1) buyChance=1;
+  const isBuy=Math.random()<buyChance;
+  let usdBase=isBuy?rand(80,350):rand(60,300);
+  usdBase*=volMult;
+  if(isBuy&&fg>50) usdBase=Math.max(usdBase,rand(100,280));
+  let size=usdBase/price; if(size<1e-8) return;
+  const holder=pickHolder(false,!isBuy);
+  if(!isBuy){ size=Math.min(size,holderLiquid(holder)*(0.18*(1-(holder.diamondHands||0.7))+0.03)); if(size<1e-8) return; }
+  const usdVal=size*price;
+  simulateNPCTrade(size,isBuy,'retail');
+  applyHolderTrade(holder,size,isBuy);
+  const top=getTopHolders(); const rank=top.findIndex(t=>t.name===holder.name)+1;
+  if(rank>0&&rank<=10&&Math.random()<0.35)
+    addNews(`${isBuy?'🛒':'📉'} #${rank} ${formatHolderName(holder)} ${isBuy?'bought':'sold'} ${fmtHSC(size)} HSC (≈ ${fmtMoney(usdVal)})`);
+  G.fearGreed=clamp(G.fearGreed+(isBuy?rand(0.05,0.35):-rand(0.05,0.4)),0,100);
+}
+function minerSell(){
+  const fg=G.fearGreed!=null?G.fearGreed:50, price=getPrice(); if(price<=0) return;
+  ensureHolders();
+  if(G.holders.reduce((s,h)=>s+holderLiquid(h),0)<1&&(G.hsc||0)<1) return;
+  if(fg>70&&Math.random()<0.45) return;
+  let usd=fg<30?rand(400,4000):fg<45?rand(200,1800):fg>65?rand(40,350):rand(120,900);
+  usd*=(G.volumeMult||1);
+  let size=usd/price; if(size<1e-8) return;
+  if(Math.random()<0.25){
+    const holder=pickHolder(false,true);
+    size=Math.min(size,holderLiquid(holder)*(0.12*(1-(holder.diamondHands||0.7))+0.02));
+    if(size>1e-8){ simulateNPCTrade(size,false,'miner'); applyHolderTrade(holder,size,false);
+      if(Math.random()<0.25) addNews(`⛏️ ${formatHolderName(holder)} sold mining yield ${fmtHSC(size)} HSC`); }
+  } else simulateNPCTrade(size,false,'miner');
+  G.fearGreed=clamp(G.fearGreed-rand(0.15,0.6),0,100);
+}
+function whaleTrade(){
+  const fg=G.fearGreed!=null?G.fearGreed:50, price=getPrice(); if(price<=0) return;
+  ensureHolders();
+  const holderSupply=G.holders.reduce((s,h)=>s+holderLiquid(h),0);
+  let isBuy=holderSupply<1?true:(Math.random()<0.18)?(fg<50):(fg>=60?Math.random()<0.75:fg<=40?Math.random()<0.25:Math.random()<0.48);
+  const holder=pickHolder(true,!isBuy);
+  if(!isBuy&&(holder.diamondHands||0.7)>0.8&&Math.random()<0.5) isBuy=true;
+  let usd=rand(600,5000)+Math.abs(fg-50)/50*rand(500,8000);
+  usd*=(G.volumeMult||1);
+  let size=usd/price; if(size<1e-8) return;
+  if(!isBuy){ size=Math.min(size,holderLiquid(holder)*(0.15*(1-(holder.diamondHands||0.7))+0.02)); if(size<1e-8) return; }
+  const usdVal=size*price;
+  simulateNPCTrade(size,isBuy,'whale'); applyHolderTrade(holder,size,isBuy);
+  const top=getTopHolders(); const rank=top.findIndex(t=>t.name===holder.name)+1;
+  const rankStr=rank>0?`#${rank} `:'';
+  if(isBuy){ G.fearGreed=clamp(G.fearGreed+rand(2,8),0,100);
+    addNews(`🐋 ${rankStr}${formatHolderName(holder)} bought ${fmtHSC(size)} HSC (≈ ${fmtMoney(usdVal)}) · F&G ${G.fearGreed.toFixed(0)}`); }
+  else { G.fearGreed=clamp(G.fearGreed-rand(3,10),0,100);
+    addNews(`🐋 ${rankStr}${formatHolderName(holder)} sold ${fmtHSC(size)} HSC (≈ ${fmtMoney(usdVal)}) · F&G ${G.fearGreed.toFixed(0)}`); }
+}
+
+function processMiningTick(isOffline=false){
+  if(G.gameOver||G.miningMode==='offline') return;
+  const stats=getHardwareStats(); if(stats.hashrate<=0) return;
+  G.attempts++;
+  const reward=getCurrentReward();
+  let found=false, playerReward=0, xpGain=0;
+  if(G.miningMode==='solo'){
+    xpGain=10;
+    const chance=getSoloChance()+(Math.random()*LUCK_RANGE*2-LUCK_RANGE);
+    if(Math.random()<clamp(chance,0.01,0.9)){ found=true; playerReward=reward; G.blocksFound++; }
+  } else if(G.miningMode.startsWith('pool-')){
+    xpGain=1;
+    const poolId=G.miningMode.replace('pool-','');
+    const pool=POOLS[poolId];
+    const poolHash=pool.baseHash+getPlayerHashrate();
+    const netH=getNetworkHashrate();
+    const poolChance=clamp(0.35+(poolHash/(netH+poolHash))*0.5,0.2,0.75);
+    if(Math.random()<poolChance){ found=true; const share=getPoolShare(poolId); playerReward=reward*share; if(share>0.001) G.blocksFound++; }
+  }
+  if(xpGain>0){
+    let xp=xpGain;
+    for(const u of UPGRADE_DEFS) if(G.unlocked[u.id]&&u.type==='xp') xp*=(1+u.value);
+    G.xp+=xp; G.sessionXP+=xp; checkLevelUp();
+  }
+  if(playerReward>0){
+    G.hsc+=playerReward; G.totalHscMined+=playerReward; G.networkMined+=playerReward;
+    addNews(`⛏️ You found a block! +${fmtHSC(playerReward)} HSC`);
+    toast(`Block found! +${fmtHSC(playerReward)} HSC`,'success');
+  }
+  G.totalBlocks++;
+  maybeRunTreasury();
+  if((G.totalBlocks||0)%5===0) syncWhaleHolders();
+  let minted=(!found||G.miningMode!=='solo')?reward*0.92:reward;
+  G.networkMined+=minted;
+  if(G.networkMined>MAX_SUPPLY) G.networkMined=MAX_SUPPLY;
+  const hours=getBlockTime()/3600000;
+  let elecCost=(stats.power/1000)*hours*ELEC_RATE*getElecMult();
+  if(isOffline) elecCost*=OFFLINE_ELEC_MULT;
+  G.cash-=elecCost; G.sessionElec+=elecCost;
+  recordPrice(); checkBankruptcy(); checkWin();
+}
+
+function checkLevelUp(){
+  while(G.xp>=XP_PER_LEVEL){ G.xp-=XP_PER_LEVEL; G.level++; G.keys++;
+    addNews(`🎉 Level ${G.level}! +1 Key`); toast(`Level ${G.level}`,'success'); }
+}
+function checkBankruptcy(){
+  if(G.cash>=0) return;
+  if(G.hsc>0){
+    const price=getPrice(); const need=-G.cash;
+    const sellAmt=Math.min(G.hsc, Math.ceil(need/Math.max(price,1e-12)));
+    const res=applyAMMTrade(sellAmt,false);
+    if(res&&G.cash>=0){ addNews('⚠️ Auto-sold HSC for electricity'); return; }
+  }
+  if(G.cash<0){ G.gameOver=true; G.miningMode='offline';
+    document.getElementById('modal-gameover').classList.add('show'); saveGame(); }
+}
+function checkWin(){
+  if(G.networkMined>=MAX_SUPPLY&&!G.won){ G.won=true;
+    document.getElementById('modal-win').classList.add('show');
+    addNews('🏆 ENTIRE SUPPLY MINED!'); }
+}
+
+// Charts
+function recordPrice(){
+  if(!G) return;
+  const now=Date.now(), p=getPrice();
+  G.priceTicks.push({t:now,p});
+  if(G.priceTicks.length>4000) G.priceTicks.shift();
+  const bt=BLOCK_TIME;
+  const candleStart=Math.floor(now/bt)*bt;
+  if(!G.currentCandle||G.currentCandle.t!==candleStart){
+    if(G.currentCandle){ G.candles.push(G.currentCandle); if(G.candles.length>20) G.candles.shift(); }
+    G.currentCandle={t:candleStart,o:p,h:p,l:p,c:p};
+  } else {
+    G.currentCandle.h=Math.max(G.currentCandle.h,p);
+    G.currentCandle.l=Math.min(G.currentCandle.l,p);
+    G.currentCandle.c=p;
+  }
+}
+function drawCandles(){
+  const canvas=document.getElementById('candleCanvas'); if(!canvas) return;
+  const ctx=canvas.getContext('2d');
+  const dpr=window.devicePixelRatio||1;
+  const rect=canvas.getBoundingClientRect();
+  canvas.width=rect.width*dpr; canvas.height=220*dpr;
+  ctx.scale(dpr,dpr);
+  const W=rect.width, H=220;
+  ctx.fillStyle='#1a2028'; ctx.fillRect(0,0,W,H);
+  const data=[...G.candles]; if(G.currentCandle) data.push(G.currentCandle);
+  if(data.length<1) return;
+  let min=Infinity,max=-Infinity;
+  data.forEach(c=>{ min=Math.min(min,c.l); max=Math.max(max,c.h); });
+  if(max<=min) max=min+1e-12;
+  const pad=14, chartH=H-pad*2, chartW=W-pad*2, slot=chartW/Math.max(data.length,1);
+  data.forEach((c,i)=>{
+    const x=pad+i*slot+slot/2;
+    const yH=pad+chartH*(1-(c.h-min)/(max-min));
+    const yL=pad+chartH*(1-(c.l-min)/(max-min));
+    const yO=pad+chartH*(1-(c.o-min)/(max-min));
+    const yC=pad+chartH*(1-(c.c-min)/(max-min));
+    const up=c.c>=c.o;
+    ctx.strokeStyle=up?'#3fb950':'#f85149'; ctx.fillStyle=up?'#3fb950':'#f85149';
+    ctx.beginPath(); ctx.moveTo(x,yH); ctx.lineTo(x,yL); ctx.stroke();
+    const bodyTop=Math.min(yO,yC), bodyH=Math.max(1,Math.abs(yC-yO));
+    ctx.fillRect(x-slot*0.3, bodyTop, slot*0.6, bodyH);
+  });
+}
+function updateLineChart(){
+  const canvas=document.getElementById('lineChart'); if(!canvas||typeof Chart==='undefined') return;
+  const spans={ '1m':60000,'10m':600000,'1h':3600000,'1d':86400000,'10d':864000000,'100d':8640000000,'1y':31536000000 };
+  const span=spans[currentTF]||60000;
+  const now=Date.now();
+  const ticks=(G.priceTicks||[]).filter(t=>t.t>=now-span);
+  const labels=ticks.map(t=>new Date(t.t).toLocaleTimeString());
+  const data=ticks.map(t=>t.p);
+  if(lineChartInstance){
+    lineChartInstance.data.labels=labels; lineChartInstance.data.datasets[0].data=data; lineChartInstance.update('none'); return;
+  }
+  lineChartInstance=new Chart(canvas,{ type:'line', data:{ labels, datasets:[{ data, borderColor:'#00d4aa', backgroundColor:'rgba(0,212,170,.1)', fill:true, pointRadius:0, tension:.2 }] },
+    options:{ responsive:true, maintainAspectRatio:false, animation:false, plugins:{legend:{display:false}}, scales:{ x:{display:false}, y:{ ticks:{color:'#8b949e'}, grid:{color:'#2a3340'} } } } });
+}
+function updateSupplyPie(sup){
+  const canvas=document.getElementById('supplyPie'); if(!canvas||typeof Chart==='undefined') return;
+  const data=[sup.circ,sup.burned,sup.mineable,sup.lp,sup.staked].map(x=>Math.max(0,x));
+  if(supplyPieInstance){ supplyPieInstance.data.datasets[0].data=data; supplyPieInstance.update('none'); return; }
+  supplyPieInstance=new Chart(canvas,{ type:'pie', data:{ labels:['Circulating','Burned','Mineable','LP','Staking'],
+    datasets:[{ data, backgroundColor:['#00d4aa','#f85149','#8b949e','#00b4d8','#a371f7'], borderColor:'#12161c', borderWidth:2 }] },
+    options:{ responsive:true, maintainAspectRatio:false, animation:false, plugins:{ legend:{position:'bottom',labels:{color:'#e6edf3',boxWidth:12,font:{size:11}}} } } });
+}
+
+// LP / Stake
+function bootstrapGenesisLp(){
+  // Protocol bootstrap only: reserves exist so market can trade,
+  // but NO claimable LP shares at start (NPC does not own genesis LP).
+  // Migrate old saves that assigned 100% shares to NPC at genesis.
+  if ((G.lpShares || 0) === 0 && (G.treasuryLpShares || 0) === 0) {
+    const npc = G.npcLpShares || 0;
+    const tot = G.totalLpShares || 0;
+    if (tot > 0 && npc > 0 && Math.abs(npc - tot) < 1e-6) {
+      G.npcLpShares = 0;
+      G.totalLpShares = 0;
+    }
+  }
+}
+
+function getLpPreview(){
+  const usd=parseFloat(document.getElementById('lp-usd-amount')?.value)||0;
+  if(usd<=0||G.reserveUSD<=0) return {hscNeeded:0,usd:0};
+  return {hscNeeded:usd*(G.reserveHSC/G.reserveUSD), usd};
+}
+function updateLpPreview(){
+  const el=document.getElementById('lp-preview'); if(!el) return;
+  const {hscNeeded}=getLpPreview();
+  el.textContent=hscNeeded>0?`HSC needed: ${fmtHSC(hscNeeded)}`:'HSC needed: —';
+}
+function addLiquidity(){
+  const {hscNeeded,usd}=getLpPreview();
+  if(usd<1||hscNeeded<=0){ toast('Invalid','danger'); return; }
+  if(G.cash<usd||G.hsc<hscNeeded){ toast('Insufficient','danger'); return; }
+  let shares;
+  if(G.totalLpShares<=0||G.reserveUSD<=0) shares=Math.sqrt(usd*hscNeeded);
+  else shares=(usd/G.reserveUSD)*G.totalLpShares;
+  G.cash-=usd; G.hsc-=hscNeeded; G.reserveUSD+=usd; G.reserveHSC+=hscNeeded;
+  G.lpShares+=shares; G.totalLpShares+=shares;
+  toast('LP added','success'); addNews(`💧 You added LP (${fmtMoney(usd)})`);
+  recordPrice(); saveGame(); updateUI();
+}
+function removeLiquidity(pct){
+  if(G.lpShares<=0||G.totalLpShares<=0){ toast('No LP','danger'); return; }
+  const sharesOut=G.lpShares*pct, portion=sharesOut/G.totalLpShares;
+  const usdOut=G.reserveUSD*portion, hscOut=G.reserveHSC*portion;
+  if(G.reserveHSC-hscOut<0.001||G.reserveUSD-usdOut<1){ toast('Pool too thin','danger'); return; }
+  G.lpShares-=sharesOut; G.totalLpShares-=sharesOut;
+  G.reserveUSD-=usdOut; G.reserveHSC-=hscOut; G.cash+=usdOut; G.hsc+=hscOut;
+  toast('LP removed','success'); recordPrice(); saveGame(); updateUI();
+}
+function getPlayerStakedTotal(){ return (G.stakes||[]).reduce((s,x)=>s+x.amount,0); }
+function updateStakePreview(){
+  const el=document.getElementById('stake-preview'); if(!el) return;
+  const amt=parseFloat(document.getElementById('stake-amount')?.value)||0;
+  const tier=STAKE_TIERS[document.getElementById('stake-tier')?.value||'1'];
+  if(!tier||amt<=0){ el.textContent='Est: —'; return; }
+  el.textContent=`Est: ${fmtMoney(amt*getPrice()*tier.rate)} USD after ${tier.min} min`;
+}
+function stakeHSC(){
+  const amt=parseFloat(document.getElementById('stake-amount')?.value)||0;
+  const tierKey=document.getElementById('stake-tier')?.value||'1';
+  const tier=STAKE_TIERS[tierKey];
+  if(!tier||amt<=0||G.hsc<amt){ toast('Invalid / not enough HSC','danger'); return; }
+  const now=Date.now();
+  G.hsc-=amt;
+  if(!G.stakes) G.stakes=[];
+  G.stakes.push({id:now+Math.random(), amount:amt, tier:+tierKey, start:now, unlock:now+tier.ms, startPrice:getPrice()});
+  G.totalStakedHSC=(G.totalStakedHSC||0)+amt;
+  G.fearGreed=clamp((G.fearGreed||50)+rand(0.3,1.2),0,100);
+  toast(`Staked ${fmtHSC(amt)}`,'success'); saveGame(); updateUI();
+}
+function processStakingUnlocks(){
+  if(!G.stakes||!G.stakes.length) return;
+  const now=Date.now(), remain=[];
+  for(const s of G.stakes){
+    if(now>=s.unlock){
+      const tier=STAKE_TIERS[s.tier]||STAKE_TIERS[1];
+      const reward=s.amount*getPrice()*tier.rate;
+      G.hsc+=s.amount; G.cash+=reward;
+      G.stakeRewardsUsd=(G.stakeRewardsUsd||0)+reward;
+      G.totalStakedHSC=Math.max(0,(G.totalStakedHSC||0)-s.amount);
+      addNews(`🔓 Stake unlocked +${fmtMoney(reward)} USD`);
+    } else remain.push(s);
+  }
+  G.stakes=remain;
+}
+
+function addNews(msg){
+  if(!G.news) G.news=[];
+  G.news.unshift({t:Date.now(), msg});
+  if(G.news.length>80) G.news.pop();
+}
+function toast(msg,type=''){
+  const el=document.getElementById('toast');
+  el.textContent=msg; el.className='toast show '+(type||'');
+  setTimeout(()=>el.classList.remove('show'),2800);
+}
+function saveGame(){ G.lastSave=Date.now(); localStorage.setItem('hashcoin_save', JSON.stringify(G)); }
+function loadGame(){
+  try{
+    const raw=localStorage.getItem('hashcoin_save');
+    if(raw){ G=Object.assign(defaultState(), JSON.parse(raw)); return true; }
+  }catch(e){}
+  G=defaultState(); return false;
+}
+function resetGame(){
+  localStorage.removeItem('hashcoin_save');
+  G=defaultState();
+  ['modal-gameover','modal-reset','modal-win'].forEach(id=>document.getElementById(id).classList.remove('show'));
+  if(lineChartInstance){ try{lineChartInstance.destroy();}catch(e){} lineChartInstance=null; }
+  if(supplyPieInstance){ try{supplyPieInstance.destroy();}catch(e){} supplyPieInstance=null; }
+  G.holders=initHolders(); G.npcMiners=initNpcMiners(); bootstrapGenesisLp();
+  addNews('New game started.');
+  addNews('Genesis: 5% supply in HashSwap + $200k USD (NPC LP).');
+  saveGame(); recordPrice(); updateUI(); renderAll();
+  toast('Reset OK','success');
+}
+
+function redeemSecretCode(){
+  const input=document.getElementById('secret-code');
+  const code=(input.value||'').trim().toLowerCase(); if(!code) return;
+  if(code==='elonmusk'){ G.cash+=1e6; toast('+$1,000,000','success'); addNews('🤫 elonmusk'); }
+  else if(code==='diamondhand'){ G.diamondHandCheat=true; G.fearGreed=100; G.confidence=100; toast('F&G locked 100','success'); }
+  else if(code==='weakhand'){ G.diamondHandCheat=false; toast('Lock removed','success'); }
+  else if(code==='needforspeed'){ G.needForSpeed=true; toast('Block time 1s','success'); }
+  else if(code==='thisisokay'){ G.needForSpeed=false; toast('Block time 10s','success'); }
+  else { toast('Invalid code','danger'); return; }
+  input.value=''; saveGame(); updateUI();
+}
+
+function buyHardware(id){
+  const h=HARDWARE.find(x=>x.id===id); if(!h) return;
+  const stats=getHardwareStats();
+  if(stats.count>=getCapacity()){ toast('Capacity full','danger'); return; }
+  if(G.cash<h.price){ toast('Not enough cash','danger'); return; }
+  G.cash-=h.price; G.hardware[id]=(G.hardware[id]||0)+1;
+  G.treasuryIntervalUsd=(G.treasuryIntervalUsd||0)+h.price;
+  G.treasuryTotalInflow=(G.treasuryTotalInflow||0)+h.price;
+  toast(`Bought ${h.name}`,'success'); saveGame(); renderHardware(); updateUI();
+}
+function doTrade(){
+  const action=document.getElementById('trade-action').value;
+  const amt=parseFloat(document.getElementById('trade-amount').value)||0;
+  if(amt<=0) return;
+  const isBuy=action==='buy';
+  const res=applyAMMTrade(amt,isBuy);
+  if(!res){ toast(isBuy?'Not enough cash/liquidity':'Not enough HSC','danger'); return; }
+  if(isBuy){ toast(`Bought ${fmtHSC(res.received)}`,'success'); addNews(`🛒 You bought ${fmtHSC(res.received)} HSC (≈ ${fmtMoney(res.paid)})`);
+    G.fearGreed=clamp((G.fearGreed||50)+rand(0.5,2.5),0,100); }
+  else { toast(`Sold for ${fmtMoney(res.received)}`,'success'); addNews(`💸 You sold ${fmtHSC(res.paid)} HSC (≈ ${fmtMoney(res.received)})`);
+    G.fearGreed=clamp((G.fearGreed||50)-rand(0.5,2.8),0,100); }
+  saveGame(); updateUI();
+}
+function quickTrade(action,pct){
+  if(action==='buy'){
+    const price=getPrice(); const budget=G.cash*pct; const fee=getTradeFee();
+    const approx=budget/(price*(1+fee)); if(approx<=0) return;
+    document.getElementById('trade-action').value='buy';
+    document.getElementById('trade-amount').value=approx.toFixed(6);
+  } else {
+    document.getElementById('trade-action').value='sell';
+    document.getElementById('trade-amount').value=(G.hsc*pct).toFixed(6);
+  }
+  doTrade();
+}
+function unlockUpgrade(id){
+  const u=UPGRADE_DEFS.find(x=>x.id===id); if(!u||G.unlocked[u.id]) return;
+  if(u.req.some(r=>!G.unlocked[r])){ toast('Requirements','danger'); return; }
+  if(G.keys<u.cost){ toast('Need keys','danger'); return; }
+  G.keys-=u.cost; G.unlocked[u.id]=true;
+  toast(`Unlocked ${u.name}`,'success'); saveGame(); renderUpgrades(); updateUI();
+}
+function chooseSpec(type){
+  if(G.specialization||G.keys<100||!UPGRADE_DEFS.every(u=>G.unlocked[u.id])) return;
+  G.keys-=100; G.specialization=type;
+  toast(`${type} Master!`,'success'); saveGame(); updateUI(); renderUpgrades();
+}
+
+function renderHardware(){
+  const owned=document.getElementById('hw-owned');
+  let rows=''; let any=false;
+  for(const h of HARDWARE){
+    const q=G.hardware[h.id]||0; if(!q) continue; any=true;
+    rows+=`<tr><td>${h.name}</td><td>${q}</td><td>${fmt(q*h.hashrate,0)} MH/s</td><td>${fmt(q*h.power,0)} W</td></tr>`;
+  }
+  owned.innerHTML=any?rows:'<tr><td colspan="4" style="color:var(--muted)">None</td></tr>';
+  const st=getHardwareStats();
+  document.getElementById('hw-hashrate').textContent=fmt(st.hashrate,1)+' MH/s';
+  document.getElementById('hw-cap').textContent=st.count+'/'+getCapacity();
+  const shop=document.getElementById('hw-shop');
+  shop.innerHTML=HARDWARE.map(h=>`<div class="row" style="align-items:center;margin:6px 0">
+    <span>${h.name}<br><span class="sub">${h.hashrate} MH/s · ${h.power}W · ${fmtMoney(h.price)}</span></span>
+    <button class="btn btn-sm" onclick="buyHardware('${h.id}')">Buy</button></div>`).join('');
+}
+function renderPools(){
+  const el=document.getElementById('pools-list');
+  el.innerHTML=Object.entries(POOLS).map(([id,p])=>{
+    const share=G.miningMode==='pool-'+id? (getPoolShare(id)*100).toFixed(2)+'%':'—';
+    return `<div class="row"><span>${p.name} (${(p.fee*100).toFixed(1)}% fee · ${p.baseHash} MH/s)</span><span>Share: ${share}</span></div>`;
+  }).join('');
+}
+function renderUpgrades(){
+  const list=document.getElementById('upgrade-list');
+  list.innerHTML=UPGRADE_DEFS.map(u=>{
+    const owned=!!G.unlocked[u.id];
+    const locked=u.req.some(r=>!G.unlocked[r]);
+    return `<div class="upgrade-card ${owned?'owned':''}">
+      <strong>${u.name}</strong><div class="sub">Cost: ${u.cost} keys · ${u.type} ${u.value}</div>
+      <button class="btn btn-sm" style="margin-top:8px" ${owned||locked||G.keys<u.cost?'disabled':''}
+        onclick="unlockUpgrade('${u.id}')">${owned?'Owned':locked?'Locked':'Unlock'}</button></div>`;
+  }).join('');
+  const can=UPGRADE_DEFS.every(u=>G.unlocked[u.id])&&!G.specialization&&G.keys>=100;
+  ['spec-mining','spec-trading','spec-pool'].forEach(id=>document.getElementById(id).disabled=!can);
+}
+function renderHolders(){
+  const tbody=document.getElementById('holders-table'); if(!tbody) return;
+  const price=getPrice(), netCount=getNetworkHolderCount(), top=getTopHolders();
+  const sub=document.getElementById('holders-sub');
+  if(sub) sub.textContent=`Top whales among ${fmt(netCount,0)} network holders · empty wallets hidden`;
+  if(!top.length){ tbody.innerHTML='<tr><td colspan="6" style="color:var(--muted)">Belum ada holder dengan HSC</td></tr>'; return; }
+  tbody.innerHTML=top.map((h,i)=>{
+    const country=h.isPlayer?'—':`${h.flag||''} ${h.cc||''}`.trim();
+    const style=h.isPlayer?'color:var(--accent);font-weight:600':'';
+    return `<tr><td>${i+1}</td><td>${country}</td><td style="${style}">${h.name}${h.isPlayer?' ★':''}</td>
+      <td>${fmtHSC(h.hsc)}</td><td>${fmtMoney(h.hsc*price)}</td><td>${((h.hsc/MAX_SUPPLY)*100).toFixed(4)}%</td></tr>`;
+  }).join('');
+}
+function renderMinerLeaderboard(){
+  const tbody=document.getElementById('miners-table'); if(!tbody) return;
+  const net=getNetworkHashrate()||1;
+  tbody.innerHTML=getMinerLeaderboard().map((m,i)=>{
+    const style=m.isPlayer?'color:var(--accent);font-weight:600':'';
+    return `<tr><td>${i+1}</td><td style="${style}">${m.name}${m.isPlayer?' ★':''}</td>
+      <td>${fmt(m.hashrate,1)} MH/s</td><td>${((m.hashrate/net)*100).toFixed(2)}%</td></tr>`;
+  }).join('');
+}
+function renderNews(){
+  const el=document.getElementById('news-list'); if(!el) return;
+  el.innerHTML=(G.news||[]).slice(0,40).map(n=>`<div class="news-item">${new Date(n.t).toLocaleTimeString()} — ${n.msg}</div>`).join('')||'<div class="sub">No news</div>';
+}
+function renderAll(){ renderHardware(); renderPools(); renderUpgrades(); renderHolders(); renderNews(); renderMinerLeaderboard(); }
 
 function updateUI(){
   if(!G) return;
-  document.getElementById('hdr-cash').textContent = fmtMoney(G.cash);
-  document.getElementById('hdr-hsc').textContent = fmtHSC(G.hsc);
-  document.getElementById('hdr-price').textContent = fmtMoney(getPrice());
-  document.getElementById('hdr-level').textContent = G.level;
-  
-  document.getElementById('dash-cash').textContent = fmtMoney(G.cash);
-  document.getElementById('dash-hsc').textContent = fmtHSC(G.hsc);
-  document.getElementById('dash-price').textContent = fmtMoney(getPrice());
-  document.getElementById('dash-fg').textContent = Math.round(G.fearGreed || 50);
-  document.getElementById('dash-blocks-found').textContent = G.blocksFound;
-  document.getElementById('dash-mode').textContent = G.miningMode;
-
-  const minersTable = document.getElementById('miners-table');
-  if(minersTable && G.npcMiners) {
-    minersTable.innerHTML = G.npcMiners.map((m, idx) => `
-      <tr>
-        <td>${idx+1}</td>
-        <td>${m.name}</td>
-        <td>${m.hashrate} MH/s</td>
-        <td>${fmtHSC(m.hsc)}</td>
-        <td>${fmtMoney(m.usd)}</td>
-      </tr>
-    `).join('');
+  const price=getPrice(), stats=getHardwareStats(), netH=getNetworkHashrate(), playerH=getPlayerHashrate();
+  const fg=G.fearGreed!=null?G.fearGreed:50;
+  document.getElementById('hdr-cash').textContent=fmtMoney(G.cash);
+  document.getElementById('hdr-hsc').textContent=fmtHSC(G.hsc);
+  document.getElementById('hdr-price').textContent=fmtMoney(price);
+  document.getElementById('hdr-level').textContent=G.level;
+  document.getElementById('dash-hashrate').textContent=fmt(stats.hashrate,1)+' MH/s';
+  document.getElementById('dash-power').textContent=fmt(stats.power,0)+' W';
+  document.getElementById('dash-mode').textContent=G.miningMode;
+  document.getElementById('dash-chance').textContent=G.miningMode==='solo'?(getSoloChance()*100).toFixed(1)+'%':'—';
+  document.getElementById('dash-price').textContent=fmtMoney(price);
+  document.getElementById('dash-fg').textContent=fg.toFixed(0);
+  document.getElementById('dash-sentiment').textContent=getFearGreedLabel(fg);
+  document.getElementById('dash-fg-bar').style.width=fg+'%';
+  document.getElementById('dash-volume').textContent=fmtHSC(G.volume24h||0);
+  document.getElementById('dash-liq-hsc').textContent=fmtHSC(G.reserveHSC);
+  document.getElementById('dash-cash').textContent=fmtMoney(G.cash);
+  document.getElementById('dash-hsc').textContent=fmtHSC(G.hsc);
+  const port=G.cash+G.hsc*price;
+  document.getElementById('dash-portfolio').textContent=fmtMoney(port);
+  document.getElementById('dash-avg-entry').textContent=G.avgEntry?fmtMoney(G.avgEntry):'—';
+  const upl=G.hsc*(price-(G.avgEntry||0));
+  document.getElementById('dash-pnl').textContent=fmtMoney(upl);
+  document.getElementById('dash-total-mined').textContent=fmtHSC(G.networkMined)+' / 21B';
+  document.getElementById('dash-blocks-found').textContent=G.blocksFound;
+  document.getElementById('dash-reward').textContent=fmtHSC(getCurrentReward());
+  document.getElementById('dash-halving').textContent=fmt(HALVING_INTERVAL-(G.totalBlocks%HALVING_INTERVAL),0)+' blocks';
+  document.getElementById('dash-net-hash').textContent=fmt(netH,1)+' MH/s';
+  document.getElementById('dash-active-miners').textContent=String(getActiveMinerCount());
+  document.getElementById('dash-hash-share').textContent=netH>0?((playerH/netH)*100).toFixed(2)+'%':'0%';
+  document.getElementById('dash-holders').textContent=fmt(getNetworkHolderCount(),0);
+  const sup=getSupplyBreakdown();
+  const set=(id,v)=>{const e=document.getElementById(id); if(e) e.textContent=v;};
+  set('sup-circ',fmtHSC(sup.circ)); set('sup-burned',fmtHSC(sup.burned)); set('sup-mineable',fmtHSC(sup.mineable));
+  set('sup-lp-hsc',fmtHSC(sup.lp)); set('sup-lp-usd',fmtMoney(sup.lpUsd)); set('sup-staked',fmtHSC(sup.staked));
+  updateSupplyPie(sup); renderMinerLeaderboard();
+  set('solo-chance', (getSoloChance()*100).toFixed(2)+'%');
+  document.getElementById('mining-status-text').textContent='Mode: '+G.miningMode;
+  document.getElementById('amm-hsc').textContent=fmtHSC(G.reserveHSC);
+  document.getElementById('amm-usd').textContent=fmtMoney(G.reserveUSD);
+  set('amm-fg', fg.toFixed(0)); set('amm-sentiment', getFearGreedLabel(fg));
+  set('amm-mult', (0.85+(fg/100)*0.33).toFixed(3)+'x');
+  set('amm-vol-regime', G._volRegimeLabel||'Normal');
+  set('wal-cash', fmtMoney(G.cash)); set('wal-hsc', fmtHSC(G.hsc));
+  set('wal-burned', fmtHSC(G.totalBurned||0)); set('wal-lp-shares', fmt(G.lpShares||0,4));
+  set('wal-lp-rewards', fmtHSC(G.lpRewardsEarned||0)); set('wal-lp-rewards-usd', fmtMoney(G.lpRewardsEarnedUsd||0));
+  set('trade-fee', (getTradeFee()*100).toFixed(2)+'%');
+  set('lp-shares', fmt(G.lpShares||0,4));
+  const poolShare=G.totalLpShares>0?(G.lpShares/G.totalLpShares*100):0;
+  set('lp-pool-share', poolShare.toFixed(2)+'%');
+  set('lp-npc-share', (G.totalLpShares>0?((G.npcLpShares||0)/G.totalLpShares*100):0).toFixed(2)+'%');
+  const lpVal=G.totalLpShares>0?(G.lpShares/G.totalLpShares)*(G.reserveUSD+G.reserveHSC*price):0;
+  set('lp-value', fmtMoney(lpVal)); set('lp-greed-floor', String(getLpGreedFloor()));
+  set('lp-rewards', fmtHSC(G.lpRewardsEarned||0)+' HSC'); set('lp-rewards-usd', fmtMoney(G.lpRewardsEarnedUsd||0));
+  set('burn-total', fmtHSC(G.totalBurned||0));
+  updateLpPreview();
+  set('tre-interval', fmtMoney(G.treasuryIntervalUsd||0));
+  set('tre-inflow', fmtMoney(G.treasuryTotalInflow||0));
+  set('tre-events', String(G.treasuryEvents||0));
+  set('tre-hsc-bought', fmtHSC(G.treasuryHscBought||0));
+  set('tre-lp-shares', fmt(G.treasuryLpShares||0,4));
+  set('tre-lp-hsc', fmtHSC(G.treasuryLpHsc||0));
+  set('tre-lp-usd', fmtMoney(G.treasuryLpUsd||0));
+  set('tre-div-total', fmtMoney(G.treasuryDividendsPaid||0));
+  set('tre-div-you', fmtMoney(G.treasuryPlayerDividends||0));
+  const nextTre=TREASURY_INTERVAL_BLOCKS-((G.totalBlocks||0)%TREASURY_INTERVAL_BLOCKS);
+  set('tre-next', fmt(nextTre,0));
+  set('stake-yours', fmtHSC(getPlayerStakedTotal())+' HSC');
+  set('stake-network', fmtHSC(G.totalStakedHSC||0)+' HSC');
+  set('stake-rewards-usd', fmtMoney(G.stakeRewardsUsd||0));
+  updateStakePreview();
+  const stakeList=document.getElementById('stake-list');
+  if(stakeList){
+    if(!G.stakes||!G.stakes.length) stakeList.innerHTML='<div class="sub">No active stakes</div>';
+    else {
+      const now=Date.now();
+      stakeList.innerHTML=G.stakes.map(s=>{
+        const left=Math.max(0,s.unlock-now);
+        return `<div class="row"><span>${fmtHSC(s.amount)} · ${s.tier}m</span><span>${Math.floor(left/60000)}m ${Math.floor((left%60000)/1000)}s</span></div>`;
+      }).join('');
+    }
   }
+  document.getElementById('upg-level').textContent=G.level;
+  document.getElementById('upg-xp').textContent=fmt(G.xp,0)+' / '+fmt(XP_PER_LEVEL,0);
+  document.getElementById('upg-xp-bar').style.width=((G.xp/XP_PER_LEVEL)*100)+'%';
+  document.getElementById('upg-keys').textContent=G.keys;
+  document.getElementById('upg-spec').textContent=G.specialization?G.specialization.toUpperCase()+' MASTER':'None';
+  if(document.getElementById('panel-news')?.classList.contains('active')) renderHolders();
+  drawCandles(); updateLineChart();
 }
 
 function gameLoop(){
-  if(!G || G.gameOver) return;
-  updateUI();
+  if(!G||G.gameOver) return;
+  const now=Date.now();
+  const bt=getBlockTime();
+  if(now-lastBlockTime>=bt){
+    processMiningTick(false); growNpcMiners();
+    // NPC miners buy hardware each block tick → treasury + network hashrate
+    if(Math.random() < 0.55) npcBuyHardware();
+    lastBlockTime=now; G.lastTick=now;
+  }
+  if(now-lastRetail>=1000){
+    for(let i=0;i<1+Math.floor(Math.random()*5);i++) npcTrade();
+    for(let i=0;i<1+Math.floor(Math.random()*3);i++) retailMassTrade();
+    lastRetail=now;
+  }
+  if(now-lastMiner>=rand(3000,5000)){ minerSell(); lastMiner=now; }
+  if(now-lastWhale>=rand(60000,180000)){ whaleTrade(); lastWhale=now; }
+
+  processStakingUnlocks();
+  updateFearGreed();
+  if(now>G.volumeResetAt){ G.volume24h=0; G.volumeResetAt=now+86400000; }
+  if(now-lastUI>=500){ updateUI(); lastUI=now; }
+  if(now-lastSaveAuto>=15000){ saveGame(); lastSaveAuto=now; }
+  const prog=((now-lastBlockTime)/getBlockTime())*100;
+  const bar=document.getElementById('dash-progress');
+  if(bar) bar.style.width=Math.min(100,prog)+'%';
 }
 
-window.addEventListener('DOMContentLoaded', () => {
+function processOffline(){
+  const now=Date.now();
+  const elapsed=now-(G.lastTick||now);
+  if(elapsed<30000) return;
+  const simTime=Math.min(elapsed, 48*3600000);
+  const ticks=Math.floor(simTime/getBlockTime());
+  if(ticks<=0) return;
+  if(G.miningMode!=='offline'&&getPlayerHashrate()>0){
+    let totalReward=0, totalXP=0, totalElec=0, blocks=0;
+    const stats=getHardwareStats();
+    const elecPerTick=(stats.power/1000)*(getBlockTime()/3600000)*ELEC_RATE*getElecMult()*OFFLINE_ELEC_MULT;
+    const step=Math.max(1, Math.floor(ticks/50));
+    for(let i=0;i<ticks;i+=step){
+      let chance=0;
+      if(G.miningMode==='solo') chance=getSoloChance();
+      else if(G.miningMode.startsWith('pool-')) chance=0.4*getPoolShare(G.miningMode.replace('pool-',''));
+      if(Math.random()<chance){ const r=getCurrentReward()*(G.miningMode==='solo'?1:getPoolShare(G.miningMode.replace('pool-',''))); totalReward+=r*step; blocks+=step; }
+      totalXP+=(G.miningMode==='solo'?10:1)*step; totalElec+=elecPerTick*step;
+      G.totalBlocks+=step; G.networkMined+=getCurrentReward()*0.95*step;
+    }
+    G.hsc+=totalReward; G.totalHscMined+=totalReward; G.xp+=totalXP; G.cash-=totalElec;
+    G.blocksFound+=blocks; G.attempts+=ticks; checkLevelUp();
+    if(totalReward>0) addNews(`⏱️ Offline: +${fmtHSC(totalReward)} HSC`);
+  } else {
+    G.totalBlocks+=ticks; G.networkMined+=getCurrentReward()*0.9*ticks;
+  }
+  if(G.networkMined>MAX_SUPPLY) G.networkMined=MAX_SUPPLY;
+  maybeRunTreasury(); G.lastTick=now;
+}
+
+function init(){
   loadGame();
-  setInterval(gameLoop, 1000);
-  setInterval(saveGame, 10000);
-  
-  document.querySelectorAll('nav button').forEach(btn => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
-      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  if(!G.priceTicks) G.priceTicks=[];
+  if(!G.candles) G.candles=[];
+  ensureHolders(); ensureNpcMiners();
+  if(G.reserveHSC<1000&&G.networkMined<GENESIS_HSC){
+    G.reserveHSC=GENESIS_HSC; G.reserveUSD=GENESIS_USD; G.networkMined=Math.max(G.networkMined,GENESIS_HSC);
+  }
+  bootstrapGenesisLp();
+  processOffline();
+  recordPrice();
+  document.querySelectorAll('#main-nav button').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      document.querySelectorAll('#main-nav button').forEach(b=>b.classList.remove('active'));
+      document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
       btn.classList.add('active');
-      const panelId = 'panel-' + btn.getAttribute('data-panel');
-      const targetPanel = document.getElementById(panelId);
-      if(targetPanel) targetPanel.classList.add('active');
+      document.getElementById('panel-'+btn.dataset.panel).classList.add('active');
+      if(btn.dataset.panel==='news'){ renderNews(); renderHolders(); }
+      if(btn.dataset.panel==='hardware') renderHardware();
+      if(btn.dataset.panel==='upgrades') renderUpgrades();
+      if(btn.dataset.panel==='market') setTimeout(()=>{ drawCandles(); updateLineChart(); },50);
     });
   });
-
-  document.getElementById('btn-reset')?.addEventListener('click', () => {
-    document.getElementById('modal-reset').classList.add('show');
+  document.getElementById('btn-set-mode').addEventListener('click',()=>{
+    G.miningMode=document.getElementById('mining-mode').value;
+    toast('Mode: '+G.miningMode,'success'); saveGame(); updateUI(); renderPools();
   });
-  document.getElementById('btn-confirm-reset')?.addEventListener('click', () => {
-    localStorage.removeItem('hashcoin_save_v1');
-    location.reload();
+  document.getElementById('mining-mode').value=G.miningMode;
+  document.getElementById('btn-trade').addEventListener('click', doTrade);
+  document.getElementById('btn-add-lp').addEventListener('click', addLiquidity);
+  document.getElementById('btn-remove-lp').addEventListener('click',()=>removeLiquidity(0.25));
+  document.getElementById('btn-remove-all-lp').addEventListener('click',()=>removeLiquidity(1));
+  document.getElementById('lp-usd-amount').addEventListener('input', updateLpPreview);
+  document.getElementById('btn-stake').addEventListener('click', stakeHSC);
+  document.getElementById('stake-amount').addEventListener('input', updateStakePreview);
+  document.getElementById('stake-tier').addEventListener('change', updateStakePreview);
+  document.getElementById('btn-reset').addEventListener('click',()=>document.getElementById('modal-reset').classList.add('show'));
+  document.getElementById('btn-confirm-reset').addEventListener('click', resetGame);
+  document.getElementById('btn-secret').addEventListener('click', redeemSecretCode);
+  document.getElementById('secret-code').addEventListener('keydown',e=>{ if(e.key==='Enter') redeemSecretCode(); });
+  document.getElementById('spec-mining').addEventListener('click',()=>chooseSpec('mining'));
+  document.getElementById('spec-trading').addEventListener('click',()=>chooseSpec('trading'));
+  document.getElementById('spec-pool').addEventListener('click',()=>chooseSpec('pool'));
+  document.querySelectorAll('#tf-buttons button').forEach(b=>{
+    b.addEventListener('click',()=>{
+      document.querySelectorAll('#tf-buttons button').forEach(x=>x.classList.remove('active'));
+      b.classList.add('active'); currentTF=b.dataset.tf; updateLineChart();
+    });
   });
-});
+  if((G.news||[]).length<2){
+    addNews('Genesis: 5% supply (1.05B HSC) + $200,000 USD in HashSwap.');
+    addNews('95% mineable. Fee 10% → 70% pool · 15% LP · 15% HashTreasury.');
+  }
+  renderAll(); updateUI();
+  setInterval(gameLoop, 200);
+}
+window.buyHardware=buyHardware;
+window.unlockUpgrade=unlockUpgrade;
+window.quickTrade=quickTrade;
+window.resetGame=resetGame;
+init();
 </script>
 </body>
 </html>
