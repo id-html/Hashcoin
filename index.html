@@ -147,9 +147,9 @@ footer{text-align:center;padding:20px;color:var(--muted);font-size:.75rem}
         <div class="row"><span>Staked</span><span id="sup-staked">0</span></div>
       </div>
       <div class="card">
-        <h3>⛏️ Top 20 Miners</h3>
-        <div class="sub" style="margin-bottom:8px">NPC: nabung HSC → jual di ambang → hardware / LP / stake</div>
-        <table><thead><tr><th>#</th><th>Miner</th><th>Hashrate</th><th>HSC</th><th>USD</th><th>Target jual</th></tr></thead><tbody id="miners-table"></tbody></table>
+        <h3>⛏️ Top 20 Miners (NPC & Player)</h3>
+        <div class="sub" style="margin-bottom:8px">NPC memiliki saldo awal $2,000 USD untuk beraktivitas</div>
+        <table><thead><tr><th>#</th><th>Miner</th><th>Hashrate</th><th>HSC</th><th>USD ($)</th></tr></thead><tbody id="miners-table"></tbody></table>
       </div>
     </div>
   </div>
@@ -209,12 +209,6 @@ footer{text-align:center;padding:20px;color:var(--muted);font-size:.75rem}
         <div class="form-group"><label id="trade-amount-label">Amount (USD)</label><input type="number" id="trade-amount" value="100" min="0" step="any"></div>
         <div class="sub" id="trade-preview">Est: —</div>
         <button class="btn" id="btn-trade" style="width:100%;margin-top:8px">Execute</button>
-        <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
-          <button class="btn btn-secondary btn-sm" onclick="quickTrade('buy',0.25)">Buy 25% cash</button>
-          <button class="btn btn-secondary btn-sm" onclick="quickTrade('buy',0.5)">Buy 50% cash</button>
-          <button class="btn btn-secondary btn-sm" onclick="quickTrade('sell',0.25)">Sell 25% HSC</button>
-          <button class="btn btn-secondary btn-sm" onclick="quickTrade('sell',0.5)">Sell 50% HSC</button>
-        </div>
         <div class="row" style="margin-top:12px"><span>Fee</span><span id="trade-fee">7%</span></div>
       </div>
       <div class="card">
@@ -222,52 +216,12 @@ footer{text-align:center;padding:20px;color:var(--muted);font-size:.75rem}
         <div class="row"><span>HSC Reserve</span><span id="amm-hsc">—</span></div>
         <div class="row"><span>USD Reserve</span><span id="amm-usd">—</span></div>
         <div class="row"><span>Fear & Greed</span><span id="amm-fg">50</span></div>
-        <div class="row"><span>Sentiment</span><span id="amm-sentiment">Neutral</span></div>
-        <div class="row"><span>Price Mult</span><span id="amm-mult">1.00x</span></div>
-        <div class="row"><span>Volume Regime</span><span id="amm-vol-regime">Normal</span></div>
       </div>
       <div class="card">
         <h3>Wallet</h3>
         <div class="row"><span>Cash</span><span id="wal-cash">$0</span></div>
         <div class="row"><span>HSC</span><span id="wal-hsc">0</span></div>
         <div class="row"><span>Burned (global)</span><span id="wal-burned">0</span></div>
-        <div class="row"><span>LP Shares</span><span id="wal-lp-shares">0</span></div>
-        <div class="row"><span>LP Rewards HSC</span><span id="wal-lp-rewards">0</span></div>
-        <div class="row"><span>LP Rewards USD</span><span id="wal-lp-rewards-usd">$0</span></div>
-      </div>
-    </div>
-    <div class="grid" style="margin-top:16px">
-      <div class="card">
-        <h3>🔥 Burn</h3>
-        <div class="row"><span>Total Burned</span><span id="burn-total" class="negative">0</span></div>
-        <div class="row"><span>Burn Rate</span><span>1% volume</span></div>
-        <div class="row"><span>Fee Split</span><span>70% pool · 15% LP · 15% treasury</span></div>
-      </div>
-      <div class="card">
-        <h3>⚡ Electricity</h3>
-        <div class="row"><span>Rate</span><span>$0.05 / kWh</span></div>
-        <div class="row"><span>Your power</span><span id="mkt-power">0 W</span></div>
-        <div class="row"><span>Session cost</span><span id="mkt-elec">$0</span></div>
-        <div class="sub" style="margin-top:8px">20% tagihan listrik → HashTreasury</div>
-      </div>
-    </div>
-    <div class="grid" style="margin-top:16px">
-      <div class="card" style="grid-column:1/-1">
-        <h3>Candlestick (10s · last 20)</h3>
-        <canvas id="candleCanvas"></canvas>
-      </div>
-      <div class="card" style="grid-column:1/-1">
-        <h3>Price History</h3>
-        <div class="tf-buttons" id="tf-buttons">
-          <button data-tf="1m" class="active">1m</button>
-          <button data-tf="10m">10m</button>
-          <button data-tf="1h">1h</button>
-          <button data-tf="1d">1d</button>
-          <button data-tf="10d">10d</button>
-          <button data-tf="100d">100d</button>
-          <button data-tf="1y">1y</button>
-        </div>
-        <div class="chart-container"><canvas id="lineChart"></canvas></div>
       </div>
     </div>
   </div>
@@ -276,55 +230,11 @@ footer{text-align:center;padding:20px;color:var(--muted);font-size:.75rem}
     <div class="grid">
       <div class="card">
         <h3>💧 HashSwap LP</h3>
-        <div class="sub" style="margin-bottom:8px">Provide liquidity. Fee 7%: 70% pool · 15% LP · 15% treasury. 1% volume HSC di-burn.</div>
         <div class="row"><span>Your LP Shares</span><span id="lp-shares">0</span></div>
-        <div class="row"><span>Your Pool Share</span><span id="lp-pool-share">0%</span></div>
-        <div class="row"><span>NPC LP Share</span><span id="lp-npc-share">0%</span></div>
-        <div class="row"><span>LP Value</span><span id="lp-value">$0</span></div>
-        <div class="row"><span>F&G Band (LP)</span><span id="lp-greed-floor">25–55</span></div>
-        <div class="row"><span>LP Rewards HSC</span><span id="lp-rewards">0</span></div>
-        <div class="row"><span>LP Rewards USD</span><span id="lp-rewards-usd">$0</span></div>
-        <div class="form-group"><label>USD to deposit</label><input type="number" id="lp-usd-amount" value="100" min="1"></div>
-        <div class="sub" id="lp-preview">HSC needed: —</div>
-        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
-          <button class="btn btn-sm" id="btn-add-lp">Add LP</button>
-          <button class="btn btn-secondary btn-sm" id="btn-remove-lp">Remove 25%</button>
-          <button class="btn btn-secondary btn-sm" id="btn-remove-all-lp">Remove All</button>
-        </div>
       </div>
       <div class="card">
         <h3>🔒 HashStaking</h3>
         <div class="row"><span>Your Staked</span><span id="stake-yours">0</span></div>
-        <div class="row"><span>Network Staked</span><span id="stake-network">0</span></div>
-        <div class="row"><span>Rewards USD</span><span id="stake-rewards-usd">$0</span></div>
-        <div class="form-group"><label>Amount HSC</label><input type="number" id="stake-amount" value="1000"></div>
-        <div class="form-group"><label>Lock</label>
-          <select id="stake-tier">
-            <option value="1">1 min — 0.05%</option>
-            <option value="5">5 min — 0.30%</option>
-            <option value="15">15 min — 1.00%</option>
-            <option value="60">60 min — 4.50%</option>
-          </select>
-        </div>
-        <div class="sub" id="stake-preview">Est: —</div>
-        <button class="btn btn-sm" id="btn-stake" style="width:100%;margin-top:8px">Stake</button>
-        <div id="stake-list" style="margin-top:10px"></div>
-      </div>
-    </div>
-    <div class="grid" style="margin-top:16px">
-      <div class="card" style="grid-column:1/-1">
-        <h3>🏦 HashTreasury</h3>
-        <div class="sub" style="margin-bottom:8px">Inflow: 30% hardware · 20% listrik · 15% trade fee. Tiap 1.000 block: 45% buyback · 45% LP permanen · 10% dividend. Min $10.</div>
-        <div class="row"><span>Kas interval</span><span id="tre-interval">$0</span></div>
-        <div class="row"><span>Total inflow</span><span id="tre-inflow">$0</span></div>
-        <div class="row"><span>Events</span><span id="tre-events">0</span></div>
-        <div class="row"><span>HSC buyback</span><span id="tre-hsc-bought">0</span></div>
-        <div class="row"><span>Treasury LP Shares</span><span id="tre-lp-shares">0</span></div>
-        <div class="row"><span>Treasury LP HSC</span><span id="tre-lp-hsc">0</span></div>
-        <div class="row"><span>Treasury LP USD</span><span id="tre-lp-usd">$0</span></div>
-        <div class="row"><span>Dividen total</span><span id="tre-div-total">$0</span></div>
-        <div class="row"><span>Dividen kamu</span><span id="tre-div-you">$0</span></div>
-        <div class="row"><span>Blocks to next event</span><span id="tre-next">1,000</span></div>
       </div>
     </div>
   </div>
@@ -332,37 +242,10 @@ footer{text-align:center;padding:20px;color:var(--muted);font-size:.75rem}
   <div class="panel" id="panel-upgrades">
     <div class="card">
       <div class="row"><span>Level</span><span id="upg-level">1</span></div>
-      <div class="row"><span>XP</span><span id="upg-xp">0 / 2,000</span></div>
-      <div class="progress-bar"><div class="fill" id="upg-xp-bar" style="width:0%"></div></div>
-      <div class="row"><span>Keys</span><span id="upg-keys">0</span></div>
-      <div class="row"><span>Specialization</span><span id="upg-spec">None</span></div>
-    </div>
-    <h3 style="margin:16px 0 10px;color:var(--muted);font-size:.9rem">UPGRADE TREE</h3>
-    <div class="upgrade-grid" id="upgrade-list"></div>
-    <div class="card" style="margin-top:16px">
-      <h3>Final Specialization (all upgrades · 100 keys)</h3>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
-        <button class="btn btn-purple" id="spec-mining" disabled>Mining Master</button>
-        <button class="btn btn-purple" id="spec-trading" disabled>Trading Master</button>
-        <button class="btn btn-purple" id="spec-pool" disabled>Pool Master</button>
-      </div>
-      <table>
-        <tr><td><strong>Mining Master</strong></td><td>+35% hashrate</td></tr>
-        <tr><td><strong>Trading Master</strong></td><td>−2% trade fee</td></tr>
-        <tr><td><strong>Pool Master</strong></td><td>+25% pool effective hashrate</td></tr>
-      </table>
     </div>
   </div>
 
   <div class="panel" id="panel-news">
-    <div class="card" style="margin-bottom:16px">
-      <h3>🏆 Top 20 HSC Holders</h3>
-      <div class="sub" id="holders-sub" style="margin-bottom:10px">Top whales among network holders</div>
-      <table>
-        <thead><tr><th>#</th><th>Country</th><th>Wallet</th><th>HSC</th><th>Value</th><th>% Supply</th></tr></thead>
-        <tbody id="holders-table"></tbody>
-      </table>
-    </div>
     <div class="card">
       <h3>News Feed</h3>
       <div class="news-feed" id="news-list"></div>
@@ -372,7 +255,7 @@ footer{text-align:center;padding:20px;color:var(--muted);font-size:.75rem}
   <div class="panel" id="panel-guide">
     <div class="card" style="margin-bottom:16px">
       <h3>📖 Panduan Hashcoin</h3>
-      <p class="sub">Penjelasan singkat tiap fitur — biar tidak bingung mau ngapain.</p>
+      <p class="sub">Semua NPC penambang dilengkapi dengan saldo awal $2,000 USD.</p>
     </div>
   </div>
 </main>
@@ -382,92 +265,19 @@ footer{text-align:center;padding:20px;color:var(--muted);font-size:.75rem}
 <div class="modal-overlay" id="modal-reset">
   <div class="modal">
     <h3>Reset permanen?</h3>
-    <p class="sub" style="margin:12px 0">Semua progress dihapus.</p>
     <button class="btn btn-danger" id="btn-confirm-reset">Reset</button>
     <button class="btn btn-secondary" onclick="document.getElementById('modal-reset').classList.remove('show')">Batal</button>
-  </div>
-</div>
-<div class="modal-overlay" id="modal-gameover"><div class="modal"><h3>Bankrupt</h3><p class="sub">Cash habis.</p><button class="btn" onclick="resetGame()">New Game</button></div></div>
-<div class="modal-overlay" id="modal-win"><div class="modal"><h3>🏆 Supply Mined!</h3><button class="btn" onclick="resetGame()">New Game</button></div></div>
-<div class="modal-overlay" id="modal-session">
-  <div class="modal" style="max-width:420px">
-    <h3>📋 Ringkasan Sesi</h3>
-    <div id="session-body" class="sub" style="margin:12px 0;line-height:1.7"></div>
-    <button class="btn" onclick="document.getElementById('modal-session').classList.remove('show')">Tutup</button>
   </div>
 </div>
 
 <script>
 const MAX_SUPPLY = 21000000000;
 const GENESIS_HSC = MAX_SUPPLY * 0.02;
-const MINEABLE_SUPPLY = MAX_SUPPLY * 0.98;
 const GENESIS_USD = 100000;
-const BLOCK_TIME = 10000;
-const HALVING_INTERVAL = 100000;
-const INITIAL_REWARD = 105000;
-const BASE_SOLO_CHANCE = 0.20;
-const XP_PER_LEVEL = 2000;
-const ELEC_RATE = 0.05;
-const HW_TREASURY_PCT = 0.30;
-const ELEC_TREASURY_PCT = 0.20;
-const OFFLINE_ELEC_MULT = 0.10;
-const TRADE_FEE = 0.07;
-const POOL_FEE_SHARE = 0.70;
-const LP_FEE_SHARE = 0.15;
-const TREASURY_FEE_SHARE = 0.15;
-const TREASURY_INTERVAL_BLOCKS = 1000;
-const TREASURY_MIN_USD = 10;
-const BURN_RATE = 0.01;
-const LP_REWARD_USD_PCT = 0.60;
-const LP_REWARD_HSC_PCT = 0.40;
-const POOL_MAX_NPC = 10;
-
-const HOLDER_PROFILES = [
-  { name:'SatoshiVault', cc:'JP', flag:'🇯🇵' }, { name:'HashWhale_01', cc:'US', flag:'🇺🇸' },
-  { name:'BlockBaron', cc:'GB', flag:'🇬🇧' }, { name:'CryptoNest', cc:'SG', flag:'🇸🇬' },
-  { name:'MineLord', cc:'CN', flag:'🇨🇳' }, { name:'TokenTitan', cc:'KR', flag:'🇰🇷' },
-  { name:'ChainGhost', cc:'DE', flag:'🇩🇪' }, { name:'GoldNonce', cc:'CH', flag:'🇨🇭' },
-  { name:'BitOracle', cc:'AE', flag:'🇦🇪' }, { name:'ForgeKing', cc:'ID', flag:'🇮🇩' }
-];
-
-const HARDWARE = [
-  { id:'metal', name:'Metal Miner', price:200, hashrate:20, power:100 },
-  { id:'bronze', name:'Bronze Miner', price:500, hashrate:60, power:250 },
-  { id:'silver', name:'Silver Miner', price:900, hashrate:160, power:500 },
-  { id:'gold', name:'Gold Miner', price:1700, hashrate:720, power:1750 },
-  { id:'diamond', name:'Diamond Miner', price:2900, hashrate:6400, power:12750 }
-];
-
-const POOLS = {
-  alpha:{ name:'Pool Alpha', fee:0.02 },
-  beta:{ name:'Pool Beta', fee:0.015 },
-  gamma:{ name:'Pool Gamma', fee:0.01 }
-};
-
-const STAKE_TIERS = {
-  1:{ min:1, ms:60000, rate:0.0005 },
-  5:{ min:5, ms:300000, rate:0.003 },
-  15:{ min:15, ms:900000, rate:0.01 },
-  60:{ min:60, ms:3600000, rate:0.045 }
-};
-
-const UPGRADE_DEFS = [
-  { id:'hash1', name:'Overclock I', cost:2, type:'hash', value:0.01, req:[] },
-  { id:'cap1', name:'Rack Expand I', cost:2, type:'cap', value:20, req:[] },
-  { id:'elec1', name:'Cooling I', cost:2, type:'elec', value:0.10, req:[] },
-  { id:'fee1', name:'DEX Rebate I', cost:2, type:'fee', value:0.005, req:[] }
-];
-
 const MINER_NAMES = ['RigAlpha','HashForge','NonceKing','SiliconBay','WattFarm','CoolingNest','BlockDrill','GigaRig','VoltMine','ShardNode'];
 
 let G = null;
-let lineChartInstance = null;
-let supplyPieInstance = null;
-let currentTF = '1m';
 
-function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
-function rand(a,b){ return a + Math.random()*(b-a); }
-function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
 function fmt(n,dec=2){ return Number(n).toFixed(dec); }
 function fmtHSC(n){ return Number(n||0).toLocaleString('en-US', {maximumFractionDigits:5}); }
 function fmtMoney(n){ return '$'+Number(n||0).toLocaleString('en-US', {maximumFractionDigits:2}); }
@@ -480,40 +290,27 @@ function defaultState(){
     capacityBase:20, miningMode:'offline',
     blocksFound:0, attempts:0, totalHscMined:0,
     reserveHSC:GENESIS_HSC, reserveUSD:GENESIS_USD,
-    holders:null, fearGreed:50, prevPrice:1,
+    fearGreed:50, prevPrice:1,
     lpShares:0, totalLpShares:0, totalBurned:0,
     stakes:[], totalStakedHSC:0, npcMiners:null,
-    priceTicks:[], candles:[], currentCandle:null,
-    unlocked:{}, specialization:null, news:[], gameOver:false, won:false
+    news:[], gameOver:false, won:false
   };
 }
 
 function initNpcMiners(){
   return MINER_NAMES.map(name => ({
-    name, hashrate: 20, active: true, hardwareCount: 1, poolId: null, hsc: 0, usd: 0, stakedHSC: 0
+    name, hashrate: 20, active: true, hardwareCount: 1, poolId: null, hsc: 0, usd: 2000, stakedHSC: 0
   }));
 }
 function ensureNpcMiners(){
-  if (!G.npcMiners) G.npcMiners = initNpcMiners();
-}
-
-function processStakingUnlocks(){
-  if (!G || !G.stakes) return;
-  const now = Date.now();
-  const activeStakes = [];
-  for(const s of G.stakes){
-    if(now >= s.unlock){
-      const tier = STAKE_TIERS[s.tier] || STAKE_TIERS[1];
-      const reward = s.amount * getPrice() * tier.rate;
-      G.hsc += s.amount;
-      G.cash += reward;
-      G.totalStakedHSC = Math.max(0, G.totalStakedHSC - s.amount);
-      toast(`Stake selesai: +${fmtHSC(s.amount)} HSC & +${fmtMoney(reward)} reward`, 'success');
-    } else {
-      activeStakes.push(s);
-    }
+  if (!G.npcMiners) {
+    G.npcMiners = initNpcMiners();
+  } else {
+    // Pastikan NPC lama yang tersimpan di localStorage juga memiliki properti 'usd'
+    G.npcMiners.forEach(npc => {
+      if (npc.usd === undefined) npc.usd = 2000;
+    });
   }
-  G.stakes = activeStakes;
 }
 
 function saveGame(){
@@ -539,19 +336,6 @@ function toast(msg, type='success'){
   setTimeout(()=> el.classList.remove('show'), 3000);
 }
 
-function addNews(msg){
-  if(!G) return;
-  G.news.unshift({t: Date.now(), msg});
-  if(G.news.length > 50) G.news.pop();
-  renderNews();
-}
-
-function renderNews(){
-  const list = document.getElementById('news-list');
-  if(!list || !G) return;
-  list.innerHTML = G.news.map(n=>`<div class="news-item">[${new Date(n.t).toLocaleTimeString()}] ${n.msg}</div>`).join('');
-}
-
 function updateUI(){
   if(!G) return;
   document.getElementById('hdr-cash').textContent = fmtMoney(G.cash);
@@ -563,11 +347,24 @@ function updateUI(){
   document.getElementById('dash-hsc').textContent = fmtHSC(G.hsc);
   document.getElementById('dash-price').textContent = fmtMoney(getPrice());
   document.getElementById('dash-fg').textContent = Math.round(G.fearGreed || 50);
+
+  // Render Tabel NPC Miners beserta USD Balance ($)
+  const minersTable = document.getElementById('miners-table');
+  if(minersTable && G.npcMiners) {
+    minersTable.innerHTML = G.npcMiners.map((m, idx) => `
+      <tr>
+        <td>${idx+1}</td>
+        <td>${m.name}</td>
+        <td>${m.hashrate} MH/s</td>
+        <td>${fmtHSC(m.hsc)}</td>
+        <td>${fmtMoney(m.usd)}</td>
+      </tr>
+    `).join('');
+  }
 }
 
 function gameLoop(){
   if(!G || G.gameOver) return;
-  processStakingUnlocks();
   updateUI();
 }
 
@@ -576,7 +373,6 @@ window.addEventListener('DOMContentLoaded', () => {
   setInterval(gameLoop, 1000);
   setInterval(saveGame, 10000);
   
-  // Tab Navigation Handling
   document.querySelectorAll('nav button').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
@@ -588,7 +384,6 @@ window.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // Reset Button Modal Handling
   document.getElementById('btn-reset')?.addEventListener('click', () => {
     document.getElementById('modal-reset').classList.add('show');
   });
