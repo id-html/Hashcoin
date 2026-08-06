@@ -57,15 +57,8 @@ th{color:var(--muted);font-weight:600}
 .modal-overlay.show{display:flex}
 .modal{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:24px;max-width:400px;width:90%}
 .negative{color:var(--danger)}
-.tf-buttons{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
-.tf-buttons button{background:var(--bg3);border:1px solid var(--border);color:var(--muted);padding:4px 10px;border-radius:6px;cursor:pointer;font-size:.75rem}
-.tf-buttons button.active{color:var(--accent);border-color:var(--accent)}
 .chart-container{position:relative;height:260px}
-#candleCanvas{width:100%;height:220px;background:var(--bg3);border-radius:8px}
 footer{text-align:center;padding:20px;color:var(--muted);font-size:.75rem}
-.upgrade-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
-.upgrade-card{background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:12px;font-size:.8rem}
-.upgrade-card.owned{border-color:var(--accent)}
 @media(max-width:700px){.header-stats{display:none}}
 </style>
 </head>
@@ -79,9 +72,6 @@ footer{text-align:center;padding:20px;color:var(--muted);font-size:.75rem}
       <div class="stat"><span class="label">Price</span><span class="value" id="hdr-price">$0</span></div>
       <div class="stat"><span class="label">Level</span><span class="value" id="hdr-level">1</span></div>
     </div>
-    <input type="text" id="secret-code" placeholder="secret code" style="width:110px;padding:6px 8px;border-radius:6px;border:1px solid var(--border);background:var(--bg3);color:var(--text);font-size:.8rem" autocomplete="off">
-    <button class="btn btn-secondary btn-sm" id="btn-secret">Go</button>
-    <button class="btn btn-secondary btn-sm" id="btn-session" title="Ringkasan sesi">Sesi</button>
     <button class="btn btn-danger btn-sm" id="btn-reset">Reset</button>
   </div>
 </header>
@@ -91,10 +81,7 @@ footer{text-align:center;padding:20px;color:var(--muted);font-size:.75rem}
   <button data-panel="mining">Mining</button>
   <button data-panel="hardware">Hardware</button>
   <button data-panel="market">Market</button>
-  <button data-panel="defi">DeFi</button>
-  <button data-panel="upgrades">Upgrades</button>
   <button data-panel="news">News</button>
-  <button data-panel="guide">Panduan</button>
 </nav>
 
 <main>
@@ -102,160 +89,58 @@ footer{text-align:center;padding:20px;color:var(--muted);font-size:.75rem}
     <div class="grid">
       <div class="card">
         <h3>⛏️ Your Mining</h3>
-        <div class="big-number" id="dash-hashrate">0 MH/s</div>
-        <div class="sub">Power: <span id="dash-power">0 W</span> · Mode: <span id="dash-mode">Offline</span></div>
-        <div class="row" style="margin-top:10px"><span>Block chance</span><span id="dash-chance">0%</span></div>
-        <div class="progress-bar"><div class="fill" id="dash-progress" style="width:0%"></div></div>
-        <div class="sub" style="margin-top:4px">Next block…</div>
+        <div class="big-number" id="dash-hashrate">20 MH/s</div>
+        <div class="sub">Mode: <span id="dash-mode">Offline</span></div>
       </div>
       <div class="card">
         <h3>📈 Market</h3>
         <div class="big-number" id="dash-price">$0</div>
-        <div class="sub">Fear & Greed: <span id="dash-fg">50</span>/100 · <span id="dash-sentiment">Neutral</span></div>
-        <div class="progress-bar" style="margin-top:6px"><div class="fill" id="dash-fg-bar" style="width:50%;background:linear-gradient(90deg,#f85149,#d29922,#3fb950)"></div></div>
-        <div class="row" style="margin-top:10px"><span>24h Volume</span><span id="dash-volume">0</span></div>
-        <div class="row"><span>Liquidity HSC</span><span id="dash-liq-hsc">—</span></div>
+        <div class="sub">Fear & Greed: <span id="dash-fg">50</span>/100</div>
       </div>
       <div class="card">
         <h3>💰 Portfolio</h3>
         <div class="big-number" id="dash-cash">$2,000</div>
-        <div class="sub">HSC: <span id="dash-hsc">0</span> · Port: <span id="dash-portfolio">$0</span></div>
-        <div class="row" style="margin-top:10px"><span>Avg Entry</span><span id="dash-avg-entry">—</span></div>
-        <div class="row"><span>Unrealized P/L</span><span id="dash-pnl">$0</span></div>
+        <div class="sub">HSC: <span id="dash-hsc">0</span></div>
       </div>
       <div class="card">
         <h3>🌐 Network</h3>
-        <div class="row"><span>Total Mined</span><span id="dash-total-mined">0</span></div>
         <div class="row"><span>Blocks Found</span><span id="dash-blocks-found">0</span></div>
-        <div class="row"><span>Reward</span><span id="dash-reward">105,000</span></div>
-        <div class="row"><span>Next Halving</span><span id="dash-halving">100,000</span></div>
-        <div class="row"><span>Network Hashrate</span><span id="dash-net-hash">—</span></div>
-        <div class="row"><span>Active Miners</span><span id="dash-active-miners">—</span></div>
-        <div class="row"><span>Your Share</span><span id="dash-hash-share">—</span></div>
-        <div class="row"><span>Network Holders</span><span id="dash-holders">—</span></div>
       </div>
     </div>
     <div class="grid" style="margin-top:16px">
       <div class="card">
-        <h3>📊 Supply Distribution</h3>
-        <div class="chart-container"><canvas id="supplyPie"></canvas></div>
-        <div class="row"><span>Circulating</span><span id="sup-circ">0</span></div>
-        <div class="row"><span>Burned</span><span id="sup-burned">0</span></div>
-        <div class="row"><span>Mineable left</span><span id="sup-mineable">0</span></div>
-        <div class="row"><span>In LP (HSC)</span><span id="sup-lp-hsc">0</span></div>
-        <div class="row"><span>In LP (USD)</span><span id="sup-lp-usd">$0</span></div>
-        <div class="row"><span>Staked</span><span id="sup-staked">0</span></div>
-      </div>
-      <div class="card">
-        <h3>⛏️ Top 20 Miners (NPC & Player)</h3>
-        <div class="sub" style="margin-bottom:8px">NPC memiliki saldo awal $2,000 USD untuk beraktivitas</div>
+        <h3>⛏️ Top Miners (NPC dengan Modal $2,000)</h3>
         <table><thead><tr><th>#</th><th>Miner</th><th>Hashrate</th><th>HSC</th><th>USD ($)</th></tr></thead><tbody id="miners-table"></tbody></table>
       </div>
     </div>
   </div>
 
   <div class="panel" id="panel-mining">
-    <div class="grid">
-      <div class="card">
-        <h3>Mining Mode</h3>
-        <div class="form-group">
-          <label>Mode</label>
-          <select id="mining-mode">
-            <option value="offline">Offline (10% elec)</option>
-            <option value="solo">Solo Mining</option>
-            <option value="pool-alpha">Pool Alpha</option>
-            <option value="pool-beta">Pool Beta</option>
-            <option value="pool-gamma">Pool Gamma</option>
-          </select>
-        </div>
-        <button class="btn btn-sm" id="btn-set-mode" style="width:100%;margin-top:8px">Apply Mode</button>
-        <div class="sub" style="margin-top:10px" id="mining-status-text">Currently Offline</div>
-        <div class="row" style="margin-top:12px"><span>Solo chance</span><span id="solo-chance">—</span></div>
-        <div class="row"><span>Hashrate bonus</span><span id="solo-bonus">—</span></div>
-        <div class="row"><span>Diff penalty</span><span id="solo-diff">—</span></div>
+    <div class="card">
+      <h3>Mining Mode</h3>
+      <div class="form-group">
+        <label>Mode</label>
+        <select id="mining-mode">
+          <option value="offline">Offline</option>
+          <option value="solo">Solo Mining</option>
+        </select>
       </div>
-      <div class="card">
-        <h3>Pools</h3>
-        <div id="pools-list"></div>
-      </div>
+      <button class="btn btn-sm" id="btn-set-mode" style="margin-top:8px">Apply Mode</button>
     </div>
   </div>
 
   <div class="panel" id="panel-hardware">
-    <div class="grid">
-      <div class="card">
-        <h3>Owned</h3>
-        <table><thead><tr><th>Type</th><th>Qty</th><th>Hashrate</th><th>Power</th></tr></thead><tbody id="hw-owned"></tbody></table>
-        <div class="row" style="margin-top:10px"><span>Total hashrate</span><span id="hw-hashrate">0</span></div>
-        <div class="row"><span>Capacity</span><span id="hw-cap">0/20</span></div>
-      </div>
-      <div class="card">
-        <h3>Shop</h3>
-        <div id="hw-shop"></div>
-      </div>
-    </div>
+    <div class="card"><h3>Hardware Toko</h3><p class="sub">Segera hadir.</p></div>
   </div>
 
   <div class="panel" id="panel-market">
-    <div class="grid">
-      <div class="card">
-        <h3>Trade</h3>
-        <div class="form-group"><label>Action</label>
-          <select id="trade-action">
-            <option value="buy">Buy (USD → HSC)</option>
-            <option value="sell">Sell (HSC → USD)</option>
-          </select>
-        </div>
-        <div class="form-group"><label id="trade-amount-label">Amount (USD)</label><input type="number" id="trade-amount" value="100" min="0" step="any"></div>
-        <div class="sub" id="trade-preview">Est: —</div>
-        <button class="btn" id="btn-trade" style="width:100%;margin-top:8px">Execute</button>
-        <div class="row" style="margin-top:12px"><span>Fee</span><span id="trade-fee">7%</span></div>
-      </div>
-      <div class="card">
-        <h3>AMM Pool</h3>
-        <div class="row"><span>HSC Reserve</span><span id="amm-hsc">—</span></div>
-        <div class="row"><span>USD Reserve</span><span id="amm-usd">—</span></div>
-        <div class="row"><span>Fear & Greed</span><span id="amm-fg">50</span></div>
-      </div>
-      <div class="card">
-        <h3>Wallet</h3>
-        <div class="row"><span>Cash</span><span id="wal-cash">$0</span></div>
-        <div class="row"><span>HSC</span><span id="wal-hsc">0</span></div>
-        <div class="row"><span>Burned (global)</span><span id="wal-burned">0</span></div>
-      </div>
-    </div>
-  </div>
-
-  <div class="panel" id="panel-defi">
-    <div class="grid">
-      <div class="card">
-        <h3>💧 HashSwap LP</h3>
-        <div class="row"><span>Your LP Shares</span><span id="lp-shares">0</span></div>
-      </div>
-      <div class="card">
-        <h3>🔒 HashStaking</h3>
-        <div class="row"><span>Your Staked</span><span id="stake-yours">0</span></div>
-      </div>
-    </div>
-  </div>
-
-  <div class="panel" id="panel-upgrades">
-    <div class="card">
-      <div class="row"><span>Level</span><span id="upg-level">1</span></div>
-    </div>
+    <div class="card"><h3>Market & Trading</h3><p class="sub">Segera hadir.</p></div>
   </div>
 
   <div class="panel" id="panel-news">
     <div class="card">
       <h3>News Feed</h3>
       <div class="news-feed" id="news-list"></div>
-    </div>
-  </div>
-
-  <div class="panel" id="panel-guide">
-    <div class="card" style="margin-bottom:16px">
-      <h3>📖 Panduan Hashcoin</h3>
-      <p class="sub">Semua NPC penambang dilengkapi dengan saldo awal $2,000 USD.</p>
     </div>
   </div>
 </main>
@@ -302,11 +187,11 @@ function initNpcMiners(){
     name, hashrate: 20, active: true, hardwareCount: 1, poolId: null, hsc: 0, usd: 2000, stakedHSC: 0
   }));
 }
+
 function ensureNpcMiners(){
   if (!G.npcMiners) {
     G.npcMiners = initNpcMiners();
   } else {
-    // Pastikan NPC lama yang tersimpan di localStorage juga memiliki properti 'usd'
     G.npcMiners.forEach(npc => {
       if (npc.usd === undefined) npc.usd = 2000;
     });
@@ -347,8 +232,9 @@ function updateUI(){
   document.getElementById('dash-hsc').textContent = fmtHSC(G.hsc);
   document.getElementById('dash-price').textContent = fmtMoney(getPrice());
   document.getElementById('dash-fg').textContent = Math.round(G.fearGreed || 50);
+  document.getElementById('dash-blocks-found').textContent = G.blocksFound;
+  document.getElementById('dash-mode').textContent = G.miningMode;
 
-  // Render Tabel NPC Miners beserta USD Balance ($)
   const minersTable = document.getElementById('miners-table');
   if(minersTable && G.npcMiners) {
     minersTable.innerHTML = G.npcMiners.map((m, idx) => `
