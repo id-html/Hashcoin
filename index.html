@@ -524,7 +524,7 @@ footer{text-align:center;padding:20px;color:var(--muted);font-size:.75rem}
   <div class="modal">
     <h3>Reset permanen?</h3>
     <p class="sub" style="margin:12px 0">Semua progress dihapus.</p>
-    <button class="btn btn-danger" id="btn-confirm-reset">Reset</button>
+    <button class="btn btn-danger" id="btn-confirm-reset" onclick="resetGame()">Reset</button>
     <button class="btn btn-secondary" onclick="document.getElementById('modal-reset').classList.remove('show')">Batal</button>
   </div>
 </div>
@@ -2100,18 +2100,63 @@ function loadGame(){
   G=defaultState(); return false;
 }
 function resetGame(){
-  localStorage.removeItem('hashcoin_save');
-  G=defaultState();
-  ['modal-gameover','modal-reset','modal-win'].forEach(id=>document.getElementById(id).classList.remove('show'));
-  if(lineChartInstance){ try{lineChartInstance.destroy();}catch(e){} lineChartInstance=null; }
-  if(supplyPieInstance){ try{supplyPieInstance.destroy();}catch(e){} supplyPieInstance=null; }
-  G.holders=initHolders(); G.npcMiners=initNpcMiners(); bootstrapGenesisLp();
+  try { localStorage.removeItem('hashcoin_save'); } catch (e) {}
+  // Full wipe of runtime state
+  G = defaultState();
+  G.gameOver = false;
+  G.won = false;
+  G.diamondHandCheat = false;
+  G.needForSpeed = false;
+  G.holders = initHolders();
+  G.npcMiners = initNpcMiners();
+  G.news = [];
+  G.priceTicks = [];
+  G.candles = [];
+  G.currentCandle = null;
+  bootstrapGenesisLp();
   assignNpcPools();
   resetSessionStats();
+
+  // Reset loop timers so next block is fresh
+  lastBlockTime = Date.now();
+  lastRetail = Date.now();
+  lastMiner = Date.now();
+  lastWhale = Date.now();
+  lastUI = Date.now();
+  lastSaveAuto = Date.now();
+  currentTF = '1m';
+
+  // Close all modals
+  ['modal-gameover','modal-reset','modal-win','modal-session'].forEach(id=>{
+    const el = document.getElementById(id);
+    if (el) el.classList.remove('show');
+  });
+
+  // Destroy charts cleanly
+  if (lineChartInstance) { try { lineChartInstance.destroy(); } catch(e) {} lineChartInstance = null; }
+  if (supplyPieInstance) { try { supplyPieInstance.destroy(); } catch(e) {} supplyPieInstance = null; }
+
+  // Sync form controls that are not bound to G every frame
+  const modeEl = document.getElementById('mining-mode');
+  if (modeEl) modeEl.value = 'offline';
+  const tradeAction = document.getElementById('trade-action');
+  if (tradeAction) tradeAction.value = 'buy';
+  const tradeAmt = document.getElementById('trade-amount');
+  if (tradeAmt) tradeAmt.value = '100';
+  document.querySelectorAll('#tf-buttons button').forEach(b=>{
+    b.classList.toggle('active', b.dataset.tf === '1m');
+  });
+
   addNews('New game started.');
   addNews('Genesis: 2% supply in HashSwap + $100k USD. 98% mineable.');
-  saveGame(); recordPrice(); updateUI(); renderAll();
-  toast('Reset OK','success');
+  saveGame();
+  recordPrice();
+  updateTradePreview();
+  updateLpPreview();
+  updateStakePreview();
+  renderAll();
+  updateUI();
+  toast('Reset OK — progress dihapus', 'success');
 }
 
 
